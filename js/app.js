@@ -9,6 +9,12 @@
   const STORAGE_KEY = "eduquest_tw_v3_store";
   const GOOGLE_CLIENT_STORAGE = "eduquest_google_client_id";
   const ADMIN_EMAIL = "vanns123@gmail.com";
+  let adminUnlocked = false;
+
+  function isAdminAuthorized() {
+    const cur = activeProfile();
+    return adminUnlocked || (cur && cur.email && cur.email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase());
+  }
 
   const RANKS = [
     "學霸新手", "星際見習生", "數理飛行員", "文法獵人", "實驗偵察兵",
@@ -363,11 +369,10 @@
         selectedHomeAvatar = av;
       });
     } else {
-      const count = Object.keys(store.profiles).length;
       document.getElementById("homeLoggedAvatar").textContent = p.avatar;
       document.getElementById("homeLoggedName").textContent = p.name;
-      document.getElementById("homeLoggedAccount").textContent = p.email || "本機快速帳號";
-      document.getElementById("homeLoggedSub").textContent = `本週大神榜最高 ${p.weeklyBestScore || 0} 分（不累加）｜累計上線 ${formatDuration(p.onlineSeconds)}｜目前站內已有 ${count} 位登入成員`;
+      document.getElementById("homeLoggedAccount").textContent = p.email || "個人本機帳號";
+      document.getElementById("homeLoggedSub").textContent = `本週大神榜最高 ${p.weeklyBestScore || 0} 分（不累加）｜累計上線 ${formatDuration(p.onlineSeconds)}`;
     }
   }
 
@@ -386,8 +391,8 @@
     if (p.isCustomized) {
       document.getElementById("hudAvatar").textContent = p.avatar;
       document.getElementById("hudUserName").textContent = p.name;
-      document.getElementById("hudUserEmail").textContent = p.email || `已登入（共 ${count} 人）`;
-      if (tagEl) tagEl.textContent = "切換/登入";
+      document.getElementById("hudUserEmail").textContent = p.email || "已登入（個人帳號）";
+      if (tagEl) tagEl.textContent = "我的帳號";
     } else {
       document.getElementById("hudAvatar").textContent = "🔐";
       document.getElementById("hudUserName").textContent = "登入區";
@@ -1613,7 +1618,40 @@
       .join("");
 
     // 後台詳細分析預覽
-    document.getElementById("adminReportPreview").textContent = buildAdminReportText();
+    // 管理者後台權限控制：僅管理者帳號可看到「已登入成員名單」與「全站學習分析報表」
+    const gateEl = document.getElementById("adminLockGate");
+    const panelEl = document.getElementById("adminBackendPanel");
+    if (gateEl && panelEl) {
+      const ok = isAdminAuthorized();
+      gateEl.style.display = ok ? "none" : "flex";
+      panelEl.style.display = ok ? "block" : "none";
+      if (ok) {
+        document.getElementById("adminReportPreview").textContent = buildAdminReportText();
+        const adminListEl = document.getElementById("adminMemberList");
+        if (adminListEl) {
+          adminListEl.innerHTML = Object.values(store.profiles)
+            .map(
+              (pl) => `
+              <button class="profile-switch-item ${pl.id === store.activeId ? "active" : ""}" data-pid="${pl.id}">
+                <div style="font-size:17px;font-weight:900;margin-bottom:4px;">${pl.avatar} ${pl.name} ${pl.id === store.activeId ? '<span style="font-size:11px;background:#2563eb;color:#fff;padding:2px 6px;border-radius:999px;margin-left:4px;">目前檢視</span>' : ""}</div>
+                <div style="font-size:12.5px;color:#2563eb;font-weight:700;">本週最高 ${pl.weeklyBestScore || 0} 分｜上線 ${formatDuration(pl.onlineSeconds)}</div>
+                <div style="font-size:11.5px;color:#64748b;margin-top:2px;">${pl.email || "未填帳號 / Gmail"}</div>
+              </button>
+            `
+            )
+            .join("");
+          adminListEl.querySelectorAll(".profile-switch-item").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              store.activeId = btn.dataset.pid;
+              saveStore();
+              showToast(`🔍 已切換檢視成員：${activeProfile().name}`);
+              renderMap();
+              renderProfile();
+            });
+          });
+        }
+      }
+    }
 
     // 勳章與個人統計
     document.getElementById("badgesGrid").innerHTML = window.MATHQUEST_BADGES.map((b) => {
@@ -1686,29 +1724,15 @@
       selectedNewAvatar = av;
     });
 
+    // 前台保護隱私：僅顯示目前登入者自己的帳號資訊（完整名單僅限管理者後台查看）
     const listEl = document.getElementById("profileSwitcherList");
-    listEl.innerHTML = Object.values(store.profiles)
-      .map(
-        (pl) => `
-        <button class="profile-switch-item ${pl.id === store.activeId ? "active" : ""}" data-pid="${pl.id}">
-          <div style="font-size:18px;font-weight:900;margin-bottom:4px;">${pl.avatar} ${pl.name} ${pl.id === store.activeId ? '<span style="font-size:11px;background:#2563eb;color:#fff;padding:2px 6px;border-radius:999px;margin-left:4px;">目前</span>' : ""}</div>
-          <div style="font-size:12.5px;color:#2563eb;font-weight:700;">本週最高 ${pl.weeklyBestScore || 0} 分｜上線 ${formatDuration(pl.onlineSeconds)}</div>
-          <div style="font-size:11.5px;color:#64748b;margin-top:2px;">${pl.email || "未填帳號 / Gmail"}</div>
-        </button>
-      `
-      )
-      .join("");
-
-    listEl.querySelectorAll(".profile-switch-item").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        store.activeId = btn.dataset.pid;
-        saveStore();
-        showToast(`👋 歡迎回來，${activeProfile().name}！`);
-        openAccountModal();
-        renderMap();
-        renderProfile();
-      });
-    });
+    listEl.innerHTML = `
+      <div class="profile-switch-item active" style="cursor:default;">
+        <div style="font-size:18px;font-weight:900;margin-bottom:4px;">${cur.avatar} ${cur.name} <span style="font-size:11px;background:#2563eb;color:#fff;padding:2px 6px;border-radius:999px;margin-left:4px;">目前登入</span></div>
+        <div style="font-size:12.5px;color:#2563eb;font-weight:700;">本週最高 ${cur.weeklyBestScore || 0} 分｜累計上線 ${formatDuration(cur.onlineSeconds)}</div>
+        <div style="font-size:11.5px;color:#64748b;margin-top:2px;">${cur.email || "未填帳號 / Gmail"}</div>
+      </div>
+    `;
 
     const cid = localStorage.getItem(GOOGLE_CLIENT_STORAGE) || "";
     document.getElementById("googleClientIdInput").value = cid;
@@ -1838,9 +1862,34 @@
       document.getElementById("homeNicknameInput").value = "";
     }
   });
-  document.getElementById("homeOpenModalBtn").addEventListener("click", openAccountModal);
+  const homeOpenModalBtn = document.getElementById("homeOpenModalBtn");
+  if (homeOpenModalBtn) homeOpenModalBtn.addEventListener("click", openAccountModal);
   document.getElementById("homeEditProfileBtn").addEventListener("click", openAccountModal);
   document.getElementById("homeSwitchAccountBtn").addEventListener("click", openAccountModal);
+
+  // 管理者後台驗證解鎖／鎖定按鈕
+  const unlockAdminBtn = document.getElementById("unlockAdminBtn");
+  if (unlockAdminBtn) {
+    unlockAdminBtn.addEventListener("click", () => {
+      const val = (document.getElementById("adminVerifyInput").value || "").trim().toLowerCase();
+      if (val === ADMIN_EMAIL.toLowerCase()) {
+        adminUnlocked = true;
+        document.getElementById("adminVerifyInput").value = "";
+        showToast("🔓 管理者驗證成功，已開啟後台權限！");
+        renderProfile();
+      } else {
+        showToast("❌ 管理者帳號驗證失敗，僅限管理者進入後台！");
+      }
+    });
+  }
+  const lockAdminBtn = document.getElementById("lockAdminBtn");
+  if (lockAdminBtn) {
+    lockAdminBtn.addEventListener("click", () => {
+      adminUnlocked = false;
+      showToast("🔒 已鎖定管理者後台！");
+      renderProfile();
+    });
+  }
 
   // 彈窗內：修改目前帳號的暱稱／帳號／頭像
   document.getElementById("saveCurrentProfileBtn").addEventListener("click", () => {

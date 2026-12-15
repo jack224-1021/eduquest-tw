@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>星際學霸冒險 EduQuest TW｜數學・英文・理化 國小～國三會考互動基地</title>
-  <link rel="stylesheet" href="styles.css?v=20261215g" />
+  <link rel="stylesheet" href="styles.css?v=20261215h" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -60,14 +60,13 @@
       <div class="login-zone-card" id="homeLoginZone">
         <!-- 未自訂／快速登入表單 -->
         <div id="homeLoginFormWrap">
-          <div class="login-zone-head">
-            <div>
-              <span class="login-zone-badge">🔐 玩家登入區</span>
-              <h2>先登入你的帳號、取一個帥氣暱稱，再開始衝榜！</h2>
-              <p>輸入自己的帳號（或 Gmail）與暱稱，系統會自動幫你記錄上線時間、三科成績與每週大神榜排名。</p>
+            <div class="login-zone-head">
+              <div>
+                <span class="login-zone-badge">🔐 玩家登入區</span>
+                <h2>先登入你的帳號、取一個帥氣暱稱，再開始衝榜！</h2>
+                <p>輸入自己的帳號（或 Gmail）與暱稱，系統會自動幫你記錄個人上線時間、三科成績與每週大神榜排名。</p>
+              </div>
             </div>
-            <button class="btn btn-ghost" id="homeOpenModalBtn" type="button">👥 查看已登入名單</button>
-          </div>
           <div class="login-zone-form">
             <div class="login-field">
               <label for="homeAccountInput">📧 帳號 / Gmail</label>
@@ -99,7 +98,7 @@
           </div>
           <div class="logged-in-actions">
             <button class="btn btn-secondary" id="homeEditProfileBtn" type="button">✏️ 修改暱稱 / 頭像</button>
-            <button class="btn btn-ghost" id="homeSwitchAccountBtn" type="button">🔄 切換帳號 / 新同學登入</button>
+            <button class="btn btn-ghost" id="homeSwitchAccountBtn" type="button">🔄 切換帳號</button>
           </div>
         </div>
       </div>
@@ -440,20 +439,38 @@
         <div id="leaderboardList" class="mistakes-list"></div>
       </div>
 
-      <!-- 後台詳細分析＆一鍵寄送 Gmail -->
+      <!-- 管理者後台專區（僅管理者可解鎖查看已登入名單與全站分析報表） -->
       <div class="card" style="margin-bottom:20px;border-top:4px solid #0d9488;">
-        <div class="pk-header">
+        <div id="adminLockGate" class="pk-header" style="margin-bottom:0;">
           <div>
-            <h2>📧 後台詳細學習分析中心（寄送至管理者 Gmail）</h2>
-            <p class="muted-text">彙整所有登入成員的上線時間、三科（數學／英文／理化）答對率、弱點單元診斷與本週排名，一鍵寄送到 <strong>vanns123@gmail.com</strong>！</p>
+            <h2 style="margin:0 0 4px;">🔒 管理者後台專區（限管理者權限）</h2>
+            <p class="muted-text" style="margin:0;">「已登入成員名單」與「全站學習分析報表」僅供管理者檢視，一般同學僅能看到自己的帳號資料。</p>
           </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            <button class="btn btn-primary" id="sendGmailReportBtn">📧 立即寄送分析報表到 vanns123@gmail.com</button>
-            <button class="btn btn-ghost" id="copyReportBtn">📋 複製報表文字</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="text" id="adminVerifyInput" class="text-input" placeholder="請輸入管理者帳號驗證" style="max-width:230px;" />
+            <button class="btn btn-secondary" id="unlockAdminBtn" type="button">🔓 驗證進入後台</button>
           </div>
         </div>
-        <div id="emailReportStatus" class="feedback-box" style="display:none;margin-bottom:12px;"></div>
-        <pre id="adminReportPreview" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.65;white-space:pre-wrap;margin:0;max-height:300px;overflow:auto;"></pre>
+
+        <div id="adminBackendPanel" style="display:none;">
+          <div class="pk-header">
+            <div>
+              <h2>📧 管理者後台：已登入名單 ＆ 詳細學習分析中心</h2>
+              <p class="muted-text">彙整所有登入成員的上線時間、三科（數學／英文／理化）答對率、弱點單元診斷與本週排名，一鍵寄送到 <strong>vanns123@gmail.com</strong>！</p>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button class="btn btn-primary" id="sendGmailReportBtn">📧 立即寄送分析報表到 vanns123@gmail.com</button>
+              <button class="btn btn-ghost" id="copyReportBtn">📋 複製報表文字</button>
+              <button class="btn btn-ghost" id="lockAdminBtn" type="button">🔒 鎖定後台</button>
+            </div>
+          </div>
+          <div style="margin:12px 0;">
+            <h3 style="margin:0 0 8px;font-size:15px;">👥 已登入成員名單（僅管理者可見，點擊可切換檢視）</h3>
+            <div class="profile-switcher-list" id="adminMemberList"></div>
+          </div>
+          <div id="emailReportStatus" class="feedback-box" style="display:none;margin-bottom:12px;"></div>
+          <pre id="adminReportPreview" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.65;white-space:pre-wrap;margin:0;max-height:300px;overflow:auto;"></pre>
+        </div>
       </div>
 
       <div class="profile-grid">
@@ -482,13 +499,13 @@
   <div class="modal-backdrop" id="accountModal" style="display:none;">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>🔐 玩家登入區（登入帳號・設定暱稱・切換成員）</h3>
+        <h3>🔐 我的帳號設定與登入</h3>
         <button class="modal-close" id="closeAccountModal">✕</button>
       </div>
 
-      <!-- 區塊 1：修改目前登入帳號的暱稱與頭像 -->
+      <!-- 區塊 1：目前登入的個人帳號 -->
       <div class="edit-profile-box" style="border-left:4px solid #0d9488;">
-        <h4>✏️ 修改目前帳號的暱稱、帳號與頭像</h4>
+        <h4>✏️ 修改我的暱稱、帳號與頭像</h4>
         <div class="avatar-picker" id="editAvatarPicker" style="margin-bottom:10px;"></div>
         <div class="edit-row">
           <input type="text" id="editPlayerName" class="text-input" placeholder="修改我的暱稱" />
@@ -497,19 +514,19 @@
         </div>
       </div>
 
-      <!-- 區塊 2：登入新帳號 / 新同學加入 -->
+      <!-- 區塊 2：登入或切換其他帳號（輸入自己的帳號即可載入個人紀錄） -->
       <div class="edit-profile-box" style="border-left:4px solid #f59e0b;">
-        <h4>➕ 登入新帳號／新同學加入（自己設暱稱馬上參戰！）</h4>
+        <h4>🔄 登入其他帳號（輸入自己的帳號／Gmail 即可載入紀錄）</h4>
         <div class="avatar-picker" id="newAvatarPicker" style="margin-bottom:10px;"></div>
         <div class="edit-row">
-          <input type="text" id="newPlayerEmail" class="text-input" placeholder="帳號 / Gmail（例：abc@gmail.com）" />
-          <input type="text" id="newPlayerName" class="text-input" placeholder="設定自己的暱稱（例：小明、阿傑）" />
-          <button class="btn btn-primary" id="addNewPlayerBtn" type="button">🚀 登入參戰</button>
+          <input type="text" id="newPlayerEmail" class="text-input" placeholder="輸入你的帳號 / Gmail" />
+          <input type="text" id="newPlayerName" class="text-input" placeholder="輸入你的暱稱" />
+          <button class="btn btn-primary" id="addNewPlayerBtn" type="button">🚀 登入此帳號</button>
         </div>
       </div>
 
-      <!-- 區塊 3：已登入成員名單 -->
-      <p class="muted-text" style="margin:6px 0 10px;">👥 目前已登入過此站的成員名單（點擊即可切換帳號）：</p>
+      <!-- 區塊 3：目前個人登入狀態（僅顯示自己） -->
+      <p class="muted-text" style="margin:6px 0 10px;">👤 目前登入帳號（保護隱私，僅顯示您自己的資料）：</p>
       <div class="profile-switcher-list" id="profileSwitcherList"></div>
 
       <!-- 區塊 4：Google OAuth 一鍵登入 -->
@@ -531,18 +548,18 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="data/curriculum.js?v=20261215g"></script>
-  <script src="data/englishCurriculum.js?v=20261215g"></script>
-  <script src="data/scienceCurriculum.js?v=20261215g"></script>
-  <script src="data/syllabusExpansion.js?v=20261215g"></script>
-  <script src="data/examBank.js?v=20261215g"></script>
-  <script src="data/capRealExams.js?v=20261215g"></script>
-  <script src="data/famousSchoolExams.js?v=20261215g"></script>
-  <script src="data/visualDiagrams.js?v=20261215g"></script>
-  <script src="js/questionEngine.js?v=20261215g"></script>
-  <script src="js/multiQuestionEngine.js?v=20261215g"></script>
-  <script src="js/expansionQuestionEngine.js?v=20261215g"></script>
-  <script src="js/labs.js?v=20261215g"></script>
-  <script src="js/app.js?v=20261215g"></script>
+  <script src="data/curriculum.js?v=20261215h"></script>
+  <script src="data/englishCurriculum.js?v=20261215h"></script>
+  <script src="data/scienceCurriculum.js?v=20261215h"></script>
+  <script src="data/syllabusExpansion.js?v=20261215h"></script>
+  <script src="data/examBank.js?v=20261215h"></script>
+  <script src="data/capRealExams.js?v=20261215h"></script>
+  <script src="data/famousSchoolExams.js?v=20261215h"></script>
+  <script src="data/visualDiagrams.js?v=20261215h"></script>
+  <script src="js/questionEngine.js?v=20261215h"></script>
+  <script src="js/multiQuestionEngine.js?v=20261215h"></script>
+  <script src="js/expansionQuestionEngine.js?v=20261215h"></script>
+  <script src="js/labs.js?v=20261215h"></script>
+  <script src="js/app.js?v=20261215h"></script>
 </body>
 </html>
