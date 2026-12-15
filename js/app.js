@@ -223,6 +223,7 @@
   let currentSubject = "math";
   let currentGradeFilter = "all";
   let currentExamSub = "all";
+  let currentExamFilter = "all";
   let currentUnit = null;
   let currentQuestion = null;
   let quizSessionCorrect = 0;
@@ -997,18 +998,31 @@
     const cntMath = allEx.filter((e) => (e.subject || "math") === "math").length;
     const cntEng = allEx.filter((e) => e.subject === "english").length;
     const cntSci = allEx.filter((e) => e.subject === "science").length;
+    const cntFamous = allEx.filter((e) => e.isFamousSchool).length;
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setTxt("exCountAll", allEx.length);
     setTxt("exCountMath", cntMath);
     setTxt("exCountEng", cntEng);
     setTxt("exCountSci", cntSci);
+    setTxt("exCountFamous", cntFamous);
 
     const p = activeProfile();
     const listEl = document.getElementById("examList");
     const items = allEx.filter((e) => {
       const sub = e.subject || "math";
-      return currentExamSub === "all" || sub === currentExamSub;
+      if (currentExamSub !== "all" && sub !== currentExamSub) return false;
+      if (currentExamFilter === "famous") return Boolean(e.isFamousSchool);
+      if (currentExamFilter === "cap") return !e.isFamousSchool;
+      if (currentExamFilter === "g7" || currentExamFilter === "g8" || currentExamFilter === "g9") {
+        return (e.semesterKey || "").startsWith(currentExamFilter);
+      }
+      return true;
     });
+
+    if (!items.length) {
+      listEl.innerHTML = `<div class="card"><p style="margin:0;">目前篩選條件下尚無題目，請切換其他科目或年級檢視！</p></div>`;
+      return;
+    }
 
     const labels = ["A", "B", "C", "D"];
     listEl.innerHTML = items
@@ -1018,16 +1032,16 @@
           <article class="exam-card" id="card-${ex.id}">
             <div class="exam-meta">
               <span class="grade-pill grade-${ex.semesterKey.slice(0, 2)}">${ex.semesterLabel}</span>
-              <span class="exam-source">${ex.source}</span>
-              <span style="font-weight:700;color:#475569;">考點：${ex.topic}</span>
+              <span class="exam-source">${ex.isFamousSchool ? "🏫 " : ""}${ex.source}</span>
+              <span style="font-weight:700;color:#475569;">考點：${formatMathHTML(ex.topic)}</span>
               <span style="color:#f59e0b;font-weight:800;">${ex.difficulty}</span>
               ${solved ? `<span style="color:#16a34a;font-weight:800;">✅ 已破關</span>` : ""}
             </div>
-            <div class="exam-skill-note">🎯 當年級必備招式：${ex.gradeLevelSkill}</div>
-            <div class="quiz-prompt" style="font-size:18px;margin-bottom:14px;">${ex.prompt}</div>
+            <div class="exam-skill-note">🎯 當年級必備招式：${formatMathHTML(ex.gradeLevelSkill)}</div>
+            <div class="quiz-prompt" style="font-size:18px;margin-bottom:14px;">${formatMathHTML(ex.prompt).replace(/\n/g, "<br/>")}</div>
             <div class="quiz-options">
               ${ex.options
-                .map((opt, idx) => `<button class="option-btn exam-opt" data-exid="${ex.id}" data-idx="${idx}"><strong>${labels[idx]}.</strong> ${opt}</button>`)
+                .map((opt, idx) => `<button class="option-btn exam-opt" data-exid="${ex.id}" data-idx="${idx}"><strong>${labels[idx]}.</strong> ${formatMathHTML(opt)}</button>`)
                 .join("")}
             </div>
             <button class="btn btn-accent exam-tutor-btn" data-exid="${ex.id}" data-step="0">🧠 不會做？啟動第 1 步家教引導</button>
@@ -1092,7 +1106,7 @@
         btn.dataset.step = nextStep;
         box.innerHTML =
           `<div style="font-weight:800;color:#92400e;">👨‍🏫 專屬家教引導（用${ex.semesterLabel}學過的招式帶你懂）：</div>` +
-          ex.tutorStages.slice(0, nextStep).map((st) => `<div class="tutor-stage"><strong>${st.title}</strong>${st.content}</div>`).join("");
+          ex.tutorStages.slice(0, nextStep).map((st) => `<div class="tutor-stage"><strong>${formatMathHTML(st.title)}</strong>${formatMathHTML(st.content).replace(/\n/g, "<br/>")}</div>`).join("");
         if (nextStep < ex.tutorStages.length) btn.textContent = `🧠 繼續看第 ${nextStep + 1} 步拆解 ➔`;
         else { btn.textContent = "✅ 全部 3 步驟觀念已展開"; btn.disabled = true; }
       });
@@ -1859,6 +1873,15 @@
     tab.addEventListener("click", () => {
       currentExamSub = tab.dataset.exsub;
       document.querySelectorAll("#examSubTabs .grade-tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      renderExams();
+    });
+  });
+
+  document.querySelectorAll("#examFilterTabs .grade-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      currentExamFilter = tab.dataset.exfilter;
+      document.querySelectorAll("#examFilterTabs .grade-tab").forEach((t) => t.classList.remove("active"));
       tab.classList.add("active");
       renderExams();
     });

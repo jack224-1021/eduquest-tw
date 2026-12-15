@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>星際學霸冒險 EduQuest TW｜數學・英文・理化 國小～國三會考互動基地</title>
-  <link rel="stylesheet" href="styles.css?v=20261215d" />
+  <link rel="stylesheet" href="styles.css?v=20261215e" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -258,15 +258,24 @@
     <!-- ==================== 視圖 4：三科會考歷屆＆各校段考精華 ==================== -->
     <section id="view-exams" class="view">
       <div class="section-head">
-        <h2>📜 教育部歷屆會考＆各校段考精華題庫（三科・附三階互動家教）</h2>
-        <p>直接收錄 <strong>111～114 年教育部國中教育會考官方真題</strong>（心測中心題本）與各校段考素養題！不會做沒關係，點「啟動家教引導」會用<strong>當年級學過的招式</strong>深入淺出帶你徹底懂觀念！</p>
+        <h2>📜 教育部歷屆會考＆全台 19 校明星國中段考真題庫（附三階互動家教）</h2>
+        <p>完整收錄 <strong>111～114 年教育部國中教育會考官方真題</strong> ＋ <strong>全台 19 所明星國中真實段考試卷</strong>（台北仁愛／龍門、新北福和／三和、桃園／自強／武漢、台中向上／五權、台南復興、高雄陽明／中正、嘉義／太保、屏東中正、宜蘭中華、花蓮宜昌、台東卑南）！每題皆附三步驟家教詳解！</p>
       </div>
 
-      <div class="grade-tabs" id="examSubTabs">
-        <button class="grade-tab active" data-exsub="all">📚 全部三科 (<span id="exCountAll">68</span>題)</button>
-        <button class="grade-tab" data-exsub="math">📐 數學精華 (<span id="exCountMath">31</span>題)</button>
-        <button class="grade-tab" data-exsub="english">🔤 英文精華 (<span id="exCountEng">19</span>題)</button>
-        <button class="grade-tab" data-exsub="science">🧪 理化精華 (<span id="exCountSci">18</span>題)</button>
+      <div class="grade-tabs" id="examSubTabs" style="margin-bottom:10px;">
+        <button class="grade-tab active" data-exsub="all">📚 全部三科 (<span id="exCountAll">163</span>題)</button>
+        <button class="grade-tab" data-exsub="math">📐 數學真題 (<span id="exCountMath">106</span>題)</button>
+        <button class="grade-tab" data-exsub="english">🔤 英文真題 (<span id="exCountEng">29</span>題)</button>
+        <button class="grade-tab" data-exsub="science">🧪 理化真題 (<span id="exCountSci">28</span>題)</button>
+      </div>
+
+      <div class="grade-tabs" id="examFilterTabs" style="margin-bottom:16px;">
+        <button class="grade-tab active" data-exfilter="all">🌟 全部來源與年級</button>
+        <button class="grade-tab" data-exfilter="famous">🏫 全台 19 校明星國中段考 (<span id="exCountFamous">95</span>題)</button>
+        <button class="grade-tab" data-exfilter="cap">🏛️ 教育部會考真題</button>
+        <button class="grade-tab" data-exfilter="g7">🟢 國一（七年級）</button>
+        <button class="grade-tab" data-exfilter="g8">🟡 國二（八年級）</button>
+        <button class="grade-tab" data-exfilter="g9">🔴 國三（九年級會考）</button>
       </div>
 
       <div id="examList" class="exam-list"></div>
@@ -522,16 +531,17 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="data/curriculum.js?v=20261215d"></script>
-  <script src="data/englishCurriculum.js?v=20261215d"></script>
-  <script src="data/scienceCurriculum.js?v=20261215d"></script>
-  <script src="data/syllabusExpansion.js?v=20261215d"></script>
-  <script src="data/examBank.js?v=20261215d"></script>
-  <script src="data/capRealExams.js?v=20261215d"></script>
-  <script src="js/questionEngine.js?v=20261215d"></script>
-  <script src="js/multiQuestionEngine.js?v=20261215d"></script>
-  <script src="js/expansionQuestionEngine.js?v=20261215d"></script>
-  <script src="js/labs.js?v=20261215d"></script>
-  <script src="js/app.js?v=20261215d"></script>
+  <script src="data/curriculum.js?v=20261215e"></script>
+  <script src="data/englishCurriculum.js?v=20261215e"></script>
+  <script src="data/scienceCurriculum.js?v=20261215e"></script>
+  <script src="data/syllabusExpansion.js?v=20261215e"></script>
+  <script src="data/examBank.js?v=20261215e"></script>
+  <script src="data/capRealExams.js?v=20261215e"></script>
+  <script src="data/famousSchoolExams.js?v=20261215e"></script>
+  <script src="js/questionEngine.js?v=20261215e"></script>
+  <script src="js/multiQuestionEngine.js?v=20261215e"></script>
+  <script src="js/expansionQuestionEngine.js?v=20261215e"></script>
+  <script src="js/labs.js?v=20261215e"></script>
+  <script src="js/app.js?v=20261215e"></script>
 </body>
 </html>
