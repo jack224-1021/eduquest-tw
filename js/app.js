@@ -351,6 +351,75 @@
     renderHUD();
   }
 
+  // ==================== 自動回報使用與登入紀錄至管理者 Gmail (vanns123@gmail.com) ====================
+  const sessionTelemetry = {
+    startedAt: new Date().toLocaleString("zh-TW", { hour12: false }),
+    actions: [],
+    lastSentAt: 0,
+    dirty: false,
+    sentFirstTrial: false,
+    sentFirstLab: false
+  };
+
+  function detectDeviceInfo() {
+    const ua = navigator.userAgent || "";
+    const w = window.innerWidth || 0;
+    let dev = "電腦";
+    if (/iPad|Macintosh/i.test(ua) && "ontouchend" in document) dev = "iPad";
+    else if (/iPhone/i.test(ua)) dev = "iPhone";
+    else if (/Android/i.test(ua)) dev = w >= 768 ? "Android 平板" : "Android 手機";
+    else if (w > 0 && w < 768) dev = "手機";
+    return `${dev} (${w}×${window.innerHeight || 0})`;
+  }
+
+  function recordAction(label) {
+    if (!label) return;
+    const t = new Date().toLocaleTimeString("zh-TW", { hour12: false });
+    sessionTelemetry.actions.push(`[${t}] ${label}`);
+    if (sessionTelemetry.actions.length > 30) sessionTelemetry.actions.shift();
+    sessionTelemetry.dirty = true;
+  }
+
+  function notifyAdminActivity(eventTitle, extraSummary = "", force = false) {
+    if (!/^https?:/i.test(window.location.protocol)) return;
+    const now = Date.now();
+    if (!force && now - sessionTelemetry.lastSentAt < 60000) return;
+    sessionTelemetry.lastSentAt = now;
+    sessionTelemetry.dirty = false;
+
+    const p = activeProfile();
+    const acc = p.totalAttempted ? Math.round((p.totalCorrect / p.totalAttempted) * 100) : 0;
+    const payload = {
+      _subject: `【星際學霸冒險｜自動回報】${eventTitle} - ${p.name}`,
+      _template: "table",
+      _captcha: "false",
+      事件類型: eventTitle,
+      玩家暱稱: `${p.avatar} ${p.name}`,
+      帳號或Gmail: p.email || "未登入訪客（直接試玩）",
+      使用裝置: detectDeviceInfo(),
+      觸發時間: new Date().toLocaleString("zh-TW", { hour12: false }),
+      個人累計統計: `上線 ${formatDuration(p.onlineSeconds)}｜答對 ${p.totalCorrect}/${p.totalAttempted} 題 (${acc}%)｜本週競賽最高 ${p.weeklyBestScore || 0} 分｜${p.xp} XP`,
+      本次關鍵內容: extraSummary || "一般瀏覽與體驗",
+      本次操作軌跡: sessionTelemetry.actions.slice(-15).join("\n") || "剛進入網站"
+    };
+
+    try {
+      fetch(`https://formsubmit.co/ajax/${ADMIN_EMAIL}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload),
+        keepalive: true
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  // 使用者離開分頁或關閉網頁前，若本次有新試玩行為尚未寄出，自動背景補送一次體驗總結
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && sessionTelemetry.dirty && sessionTelemetry.actions.length > 0) {
+      notifyAdminActivity("體驗結束自動總結", `本次共進行 ${sessionTelemetry.actions.length} 項互動操作`, true);
+    }
+  });
+
   function showToast(msg) {
     const el = document.getElementById("toast");
     el.textContent = msg;
@@ -1025,6 +1094,13 @@
     quizSessionTotal += 1;
     p.totalAttempted += 1;
     p.subjectStats[subj].attempted += 1;
+    recordAction(`刷題練功：${currentUnit.chapterLabel} ${currentUnit.title}（${isCorrect ? "答對" : "答錯"}）`);
+    if (!sessionTelemetry.sentFirstTrial) {
+      sessionTelemetry.sentFirstTrial = true;
+      notifyAdminActivity("首次試玩刷題", `單元：${currentUnit.semLabel} ${currentUnit.chapterLabel} ${currentUnit.title}`, true);
+    } else if (p.totalAttempted % 10 === 0) {
+      notifyAdminActivity(`累計作答滿 ${p.totalAttempted} 題`, `剛完成：${currentUnit.title}`, false);
+    }
 
     const fbBox = document.getElementById("quizFeedbackBox");
     fbBox.style.display = "block";
@@ -1067,6 +1143,11 @@
   // ==================== 視圖 3：互動實驗室 ====================
   function openLab(labId) {
     switchView("labs");
+    recordAction(`開啟互動實驗室：${labId}`);
+    if (!sessionTelemetry.sentFirstLab) {
+      sessionTelemetry.sentFirstLab = true;
+      notifyAdminActivity("試玩互動實驗室", `實驗室代碼：${labId}`, false);
+    }
     document.querySelectorAll(".lab-tab").forEach((t) => {
       t.classList.toggle("active", t.dataset.lab === labId);
     });
@@ -1170,6 +1251,11 @@
         const prof = activeProfile();
         prof.totalAttempted += 1;
         prof.subjectStats[sub].attempted += 1;
+        recordAction(`會考＆名校：${ex.source}（${idx === ex.answerIndex ? "答對" : "答錯"}）`);
+        if (!sessionTelemetry.sentFirstTrial) {
+          sessionTelemetry.sentFirstTrial = true;
+          notifyAdminActivity("首次試玩會考＆名校真題", `試題來源：${ex.source}｜考點：${ex.topic}`, true);
+        }
 
         if (idx === ex.answerIndex) {
           btns[idx].classList.add("correct");
@@ -1340,6 +1426,8 @@
       : `⏱️ 時間到！挑戰 ${bossState.boss.name} 結束！`;
     document.getElementById("bossResultSummary").textContent =
       `本場答對 ${bossState.correct} 題，得分 ${finalScore} 分，套用 ×${bossState.boss.xpMultiplier} 倍率獲得 +${xpGain} XP（提示：想衝「每週大神榜」請到「🏁 每週競賽區」挑戰最高分！）`;
+    recordAction(`完成魔王挑戰：${bossState.boss.name}（${finalScore} 分）`);
+    notifyAdminActivity("完成魔王挑戰", `魔王：${bossState.boss.name}｜答對 ${bossState.correct} 題｜得分 ${finalScore} 分`, true);
   }
 
   // ==================== 視圖 4.5：每週三科綜合競賽區（取最高分不累加） ====================
@@ -1568,6 +1656,8 @@
 
     document.getElementById("contestResultBreakdown").textContent =
       `三科得分明細：📐 數學 ${contestState.mathCorrect}/7 題（${contestState.mathCorrect * 5}分）｜🔤 英文 ${contestState.engCorrect}/7 題（${contestState.engCorrect * 5}分）｜🧪 理化 ${contestState.sciCorrect}/6 題（${contestState.sciCorrect * 5}分）`;
+    recordAction(`完成每週三科綜合競賽（${finalScore} 分）`);
+    notifyAdminActivity("完成每週三科綜合競賽", `組別：${contestState.tierLabel}｜得分 ${finalScore}/100 分（數${contestState.mathCorrect}/7、英${contestState.engCorrect}/7、理${contestState.sciCorrect}/6）`, true);
   }
 
   // ==================== 視圖 6：錯題本 ====================
@@ -1830,6 +1920,8 @@
         existing.isCustomized = true;
         store.activeId = existing.id;
         saveStore();
+        recordAction(`老玩家重新登入：${existing.name} (${email})`);
+        notifyAdminActivity("玩家登入通知", `重新登入帳號：${existing.name} (${email})`, true);
         showToast(`👋 歡迎回來，${existing.avatar} ${existing.name}（已載入你的進度）！`);
         renderMap();
         renderProfile();
@@ -1844,6 +1936,8 @@
       cur.avatar = avatarStr || "🧑‍🚀";
       cur.isCustomized = true;
       saveStore();
+      recordAction(`新玩家登入：${cur.name} (${email || "未填信箱"})`);
+      notifyAdminActivity("新玩家登入通知", `首次登入：${cur.name} (${email || "未填信箱"})`, true);
       showToast(`🎉 登入成功！歡迎 ${cur.avatar} ${cur.name} 開始冒險！`);
       renderMap();
       renderProfile();
@@ -1854,6 +1948,8 @@
     store.profiles[id] = createProfile(id, name, avatarStr || "🦊", email, true);
     store.activeId = id;
     saveStore();
+    recordAction(`新增玩家登入：${name} (${email || "未填信箱"})`);
+    notifyAdminActivity("新玩家加入登入通知", `新帳號：${name} (${email || "未填信箱"})`, true);
     showToast(`🎉 歡迎新玩家 ${avatarStr || "🦊"} ${name} 加入星際學霸冒險！`);
     renderMap();
     renderProfile();
