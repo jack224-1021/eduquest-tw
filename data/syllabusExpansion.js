@@ -279,7 +279,8 @@
       keyPoints: [
         { title: "附加問句黃金三法則", desc: "① 前肯定後否定、前否定後肯定 ② 動詞呼應（Be 配 Be、助配助、一般配 do/does/did）③ 主詞一定要換成代名詞（不可寫人名！）。", formula: "Tom plays tennis, doesn't he? / She isn't happy, is she?" },
         { title: "五大陷阱特例（會考最愛考！）", desc: "① 句中有 never / seldom / little / few 視為「否定」，後面改用肯定！② Let's..., shall we? ③ 祈使句..., will you? ④ I am..., aren't I?", formula: "He seldom eats fast food, DOES he?（seldom 是否定！）" },
-        { title: "虛主詞與虛受詞 It", desc: "虛主詞：It is + 形容詞 + for 人 + to V；虛受詞：find / think / make + it + 形容詞 + to V。", formula: "I find it easy to learn math with games." }
+        { title: "虛主詞與虛受詞 It", desc: "虛主詞：It is + 形容詞 + for 人 + to V；虛受詞：find / think / make + it + 形容詞 + to V。", formula: "I find it easy to learn math with games." },
+        { title: "too...to... 與 enough to... 必考句型", desc: "too + 形容詞/副詞 + to V 表示「太…而不能…」；形容詞/副詞 + enough + to V 表示「足夠…可以…」（注意 enough 放在形容詞後面！）。", formula: "too young to drive ⇔ not old enough to drive" }
       ],
       traps: [
         "看到 never / seldom 沒發現它是「否定詞」，後面又寫成 doesn't he（錯！前面已經否定，後面要用肯定 does he！）。",

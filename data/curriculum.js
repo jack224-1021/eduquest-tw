@@ -396,6 +396,7 @@ window.MATHQUEST_CURRICULUM = [
     keyPoints: [
       { title: "多邊形內角和與外角和", desc: "n 邊形可以切成 (n-2) 個三角形；但不管幾邊形，外角和永遠都是 360°！", formula: "內角和 = (n-2)×180° ； 外角和 = 360°" },
       { title: "三角形五大全等性質", desc: "SSS、SAS、ASA、AAS、RHS（直角三角形專用）；注意 SSA 與 AAA 不能證明全等！", formula: "有效：SSS, SAS, ASA, AAS, RHS" },
+      { title: "三角形邊角關係與外角定理", desc: "同一三角形中「大邊對大角、小邊對小角」；任兩邊之和大於第三邊、任兩邊之差小於第三邊；任一外角等於兩內對角之和。", formula: "|a − b| < c < a + b ； 外角 = 兩內對角和" },
       { title: "平行線截角與四邊形", desc: "兩線平行時，同位角相等、內錯角相等、同側內角互補（相加 180°）；平行四邊形對邊等長、對角線互相平分。", formula: "同側內角和 = 180°" }
     ],
     traps: [
