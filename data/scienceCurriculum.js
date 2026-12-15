@@ -63,7 +63,7 @@ window.SCIENCE_CURRICULUM = [
     semester: "國二上理化",
     title: "波動與聲音的世界",
     tagline: "波只傳能量不傳介質！聲速在固體最快、真空不能傳聲，響度看振幅、音調看頻率！",
-    labId: null,
+    labId: "sci_wave",
     keyPoints: [
       { title: "波速核心公式", desc: "波速 v ＝ 頻率 f × 波長 λ；頻率 (Hz) ＝ 每秒振動次數，與週期 T 互為倒數 (f × T = 1)。", formula: "v = f × λ ； f = 1 / T" },
       { title: "聲速與溫度關係", desc: "聲音需要介質（固體 > 液體 > 氣體，真空 = 0）。在空氣中溫度越高聲速越快！", formula: "v = 331 + 0.6 T（T 為攝氏溫度）" },
@@ -89,7 +89,7 @@ window.SCIENCE_CURRICULUM = [
     semester: "國二上理化",
     title: "光學反射、折射與透鏡成像",
     tagline: "光在真空最快！凸透鏡會聚光可當放大鏡，近視戴凹透鏡、遠視戴凸透鏡！",
-    labId: null,
+    labId: "sci_optics",
     keyPoints: [
       { title: "光的反射與平面鏡", desc: "入射角 ＝ 反射角（注意是與「法線」的夾角！）。平面鏡成「正立、等大、左右相反」的虛像。", formula: "入射角 = 反射角 ； 像距 = 物距" },
       { title: "光的折射口訣", desc: "光從快介質（空氣）斜射進慢介質（水／玻璃）會「偏向法線」；所以水裡的魚看起來比實際淺！", formula: "快 ➔ 慢（偏向法線）｜ 慢 ➔ 快（偏離法線）" },
@@ -115,7 +115,7 @@ window.SCIENCE_CURRICULUM = [
     semester: "國二上理化",
     title: "溫度、熱量與比熱 (H = m s ΔT)",
     tagline: "海邊白天吹海風、晚上吹陸風，都是因為水的比熱超大、難冷難熱！",
-    labId: null,
+    labId: "sci_heat",
     keyPoints: [
       { title: "熱量計算萬用公式", desc: "吸收或放出的熱量 H (卡) ＝ 質量 m (克) × 比熱 s × 溫度變化 ΔT (°C)。水的比熱 s = 1！", formula: "H = m × s × ΔT" },
       { title: "比熱大小意義", desc: "比熱越大越「難熱也難冷」（如水 s=1）；金屬比熱小，加熱一下就燙、放一下就冷。", formula: "熱平衡：高溫放熱 ＝ 低溫吸熱" },
@@ -301,7 +301,7 @@ window.SCIENCE_CURRICULUM = [
     semester: "國三上理化",
     title: "直線運動與 x-t / v-t 圖判讀",
     tagline: "看懂物理圖表的神技：v-t 圖的斜率就是加速度，線下面積就是位移！",
-    labId: null,
+    labId: "sci_motion",
     keyPoints: [
       { title: "位移 vs 路徑長", desc: "位移只看「起點指向終點」的直線距離（有方向性）；路徑長是實際走過的總距離。繞操場跑一圈回起點，位移 = 0！", formula: "平均速度 = 位移 / 時間 ； 平均速率 = 路徑長 / 時間" },
       { title: "加速度與自由落體", desc: "加速度 a ＝ 速度變化量 ÷ 時間；地表自由落體重力加速度 g ≈ 9.8 m/s²（常近似 10 m/s²）。", formula: "v = v₀ + a t ； S = v₀t + ½ a t²" },

@@ -804,6 +804,332 @@ window.MathLabs = (function () {
     update();
   }
 
+  // 12. 理化實驗室：凸透鏡成像光路模擬器
+  function renderSciOpticsLab(container) {
+    container.innerHTML = `
+      <div class="lab-grid">
+        <div>
+          <h3>🔍 凸透鏡成像光路實驗室（PhET 風格）</h3>
+          <p class="muted-text">拖動物距 p 與焦距 f，親眼觀察 2F 外、2F 上、F～2F、F 內 5 種成像變化與生活應用！</p>
+          <div class="lab-controls">
+            <div class="control-row"><label>物體距離透鏡 p：<strong id="vOptP">35</strong> cm</label><input type="range" id="optP" min="6" max="55" value="35" /></div>
+            <div class="control-row"><label>凸透鏡焦距 f：<strong id="vOptF">15</strong> cm</label><input type="range" id="optF" min="10" max="20" step="5" value="15" /></div>
+          </div>
+          <div class="lab-banner" id="opticsBanner"></div>
+          <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;">
+            <button type="button" class="btn btn-ghost btn-sm opt-preset" data-p="42" data-f="15">📷 相機(2F外)</button>
+            <button type="button" class="btn btn-ghost btn-sm opt-preset" data-p="30" data-f="15">🖨️ 影印(2F上)</button>
+            <button type="button" class="btn btn-ghost btn-sm opt-preset" data-p="22" data-f="15">📽️ 投影機(F~2F)</button>
+            <button type="button" class="btn btn-ghost btn-sm opt-preset" data-p="10" data-f="15">🔎 放大鏡(F內)</button>
+          </div>
+        </div>
+        <div class="lab-canvas-wrap">
+          <svg id="opticsSvg" viewBox="0 0 560 260" style="width:100%;height:auto;background:#f8fafc;border-radius:12px;"></svg>
+        </div>
+      </div>
+    `;
+
+    function update() {
+      const p = +container.querySelector("#optP").value;
+      const f = +container.querySelector("#optF").value;
+      container.querySelector("#vOptP").textContent = p;
+      container.querySelector("#vOptF").textContent = f;
+
+      const cx = 280;
+      const cy = 135;
+      const scale = 4.2;
+      const objH = 44;
+      const objX = cx - p * scale;
+      const fLeft = cx - f * scale;
+      const f2Left = cx - 2 * f * scale;
+      const fRight = cx + f * scale;
+      const f2Right = cx + 2 * f * scale;
+
+      let status = "";
+      let imgSvg = "";
+      let raysSvg = "";
+
+      if (Math.abs(p - f) < 0.5) {
+        status = `<strong style="color:#dc2626">物體剛好在焦點 F 上（p = f）➔ 折射光互相平行，無法成像！</strong><br/>生活應用：手電筒、探照燈平行光束`;
+        raysSvg = `
+          <line x1="${objX}" y1="${cy - objH}" x2="${cx}" y2="${cy - objH}" stroke="#f59e0b" stroke-width="2.2"/>
+          <line x1="${cx}" y1="${cy - objH}" x2="${fRight + 110}" y2="${cy - objH + (objH / (f * scale)) * (f * scale + 110)}" stroke="#f59e0b" stroke-width="2.2"/>
+          <line x1="${objX}" y1="${cy - objH}" x2="${cx + 180}" y2="${cy + (objH / (p * scale)) * 180}" stroke="#16a34a" stroke-width="2.2"/>
+        `;
+      } else {
+        const q = (p * f) / (p - f);
+        const mag = -q / p;
+        const imgH = Math.max(-95, Math.min(95, objH * mag));
+        const rawImgX = cx + q * scale;
+        const imgX = Math.max(25, Math.min(535, rawImgX));
+
+        if (p > 2 * f) {
+          status = `像距 q = <strong>${q.toFixed(1)} cm</strong>｜<strong style="color:#0369a1">縮小・倒立・實像</strong>（像在 F～2F 之間）<br/>📷 生活應用：照相機、眼睛視網膜`;
+        } else if (Math.abs(p - 2 * f) < 0.8) {
+          status = `像距 q = <strong>${q.toFixed(1)} cm</strong>｜<strong style="color:#15803d">等大・倒立・實像</strong>（像剛好在 2F 上）<br/>🖨️ 生活應用：1:1 影印機`;
+        } else if (p > f) {
+          status = `像距 q = <strong>${q.toFixed(1)} cm</strong>｜<strong style="color:#b45309">放大・倒立・實像</strong>（像在 2F 之外）<br/>📽️ 生活應用：投影機、電影放映機`;
+        } else {
+          status = `虛像位置 |q| = <strong>${Math.abs(q).toFixed(1)} cm</strong>｜<strong style="color:#9d174d">放大・正立・虛像</strong>（與物體同側！）<br/>🔎 生活應用：放大鏡、老花眼鏡`;
+        }
+
+        if (q > 0) {
+          raysSvg = `
+            <polyline points="${objX},${cy - objH} ${cx},${cy - objH} ${imgX},${cy - imgH}" fill="none" stroke="#f59e0b" stroke-width="2.2"/>
+            <line x1="${objX}" y1="${cy - objH}" x2="${imgX}" y2="${cy - imgH}" stroke="#16a34a" stroke-width="2.2"/>
+          `;
+          imgSvg = `
+            <line x1="${imgX}" y1="${cy}" x2="${imgX}" y2="${cy - imgH}" stroke="#7c3aed" stroke-width="4"/>
+            <circle cx="${imgX}" cy="${cy - imgH}" r="4.5" fill="#7c3aed"/>
+            <text x="${imgX}" y="${cy - imgH + 18}" text-anchor="middle" font-size="12" font-weight="900" fill="#6d28d9">實像</text>
+          `;
+        } else {
+          raysSvg = `
+            <line x1="${objX}" y1="${cy - objH}" x2="${cx}" y2="${cy - objH}" stroke="#f59e0b" stroke-width="2.2"/>
+            <line x1="${cx}" y1="${cy - objH}" x2="${fRight + 90}" y2="${cy - objH + (objH / (f * scale)) * (f * scale + 90)}" stroke="#f59e0b" stroke-width="2.2"/>
+            <line x1="${cx}" y1="${cy - objH}" x2="${imgX}" y2="${cy - imgH}" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="5,4"/>
+            <line x1="${objX}" y1="${cy - objH}" x2="${cx + 130}" y2="${cy + (objH / (p * scale)) * 130}" stroke="#16a34a" stroke-width="2.2"/>
+            <line x1="${objX}" y1="${cy - objH}" x2="${imgX}" y2="${cy - imgH}" stroke="#16a34a" stroke-width="1.8" stroke-dasharray="5,4"/>
+          `;
+          imgSvg = `
+            <line x1="${imgX}" y1="${cy}" x2="${imgX}" y2="${cy - imgH}" stroke="#db2777" stroke-width="4" stroke-dasharray="6,3"/>
+            <circle cx="${imgX}" cy="${cy - imgH}" r="4.5" fill="#db2777"/>
+            <text x="${imgX}" y="${cy - imgH - 8}" text-anchor="middle" font-size="12" font-weight="900" fill="#be185d">放大正立虛像</text>
+          `;
+        }
+      }
+
+      container.querySelector("#opticsBanner").innerHTML = status;
+      container.querySelector("#opticsSvg").innerHTML = `
+        <line x1="15" y1="${cy}" x2="545" y2="${cy}" stroke="#64748b" stroke-width="1.8"/>
+        <ellipse cx="${cx}" cy="${cy}" rx="10" ry="96" fill="#bae6fd" stroke="#0284c7" stroke-width="2.5"/>
+        <circle cx="${fLeft}" cy="${cy}" r="3.5" fill="#0f172a"/><text x="${fLeft}" y="${cy + 16}" text-anchor="middle" font-size="11" font-weight="800">F</text>
+        <circle cx="${f2Left}" cy="${cy}" r="3.5" fill="#0f172a"/><text x="${f2Left}" y="${cy + 16}" text-anchor="middle" font-size="11" font-weight="800">2F</text>
+        <circle cx="${fRight}" cy="${cy}" r="3.5" fill="#0f172a"/><text x="${fRight}" y="${cy + 16}" text-anchor="middle" font-size="11" font-weight="800">F</text>
+        <circle cx="${f2Right}" cy="${cy}" r="3.5" fill="#0f172a"/><text x="${f2Right}" y="${cy + 16}" text-anchor="middle" font-size="11" font-weight="800">2F</text>
+        ${raysSvg}
+        <line x1="${objX}" y1="${cy}" x2="${objX}" y2="${cy - objH}" stroke="#dc2626" stroke-width="4.5"/>
+        <polygon points="${objX},${cy - objH - 8} ${objX - 5},${cy - objH + 2} ${objX + 5},${cy - objH + 2}" fill="#dc2626"/>
+        <text x="${objX}" y="${cy - objH - 13}" text-anchor="middle" font-size="12" font-weight="900" fill="#dc2626">物體</text>
+        ${imgSvg}
+      `;
+    }
+
+    container.querySelectorAll("input").forEach((el) => el.addEventListener("input", update));
+    container.querySelectorAll(".opt-preset").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        container.querySelector("#optP").value = btn.dataset.p;
+        container.querySelector("#optF").value = btn.dataset.f;
+        update();
+      });
+    });
+    update();
+  }
+
+  // 13. 理化實驗室：聲波頻率、振幅與波長模擬器（含真實試聽！）
+  function renderSciWaveLab(container) {
+    container.innerHTML = `
+      <div class="lab-grid">
+        <div>
+          <h3>🌊 聲波頻率、振幅與波長模擬器</h3>
+          <p class="muted-text">親手調頻率（高低音）與振幅（大小聲），還能按下「試聽聲波」直接用耳朵聽出差別！</p>
+          <div class="lab-controls">
+            <div class="control-row"><label>頻率 f（決定音調高低）：<strong id="vWaveF">3</strong> Hz（示範倍頻）</label><input type="range" id="waveF" min="1" max="8" value="3" /></div>
+            <div class="control-row"><label>振幅 A（決定響度大小）：<strong id="vWaveA">45</strong></label><input type="range" id="waveA" min="12" max="75" value="45" /></div>
+            <div class="control-row"><label>波速 v（由介質決定）：<strong id="vWaveV">340</strong> m/s</label><input type="range" id="waveV" min="200" max="500" step="20" value="340" /></div>
+          </div>
+          <div class="lab-banner" id="waveBanner"></div>
+          <button type="button" class="btn btn-primary" id="playWaveToneBtn" style="margin-top:10px;">🔊 試聽目前頻率與響度（0.6秒）</button>
+        </div>
+        <div class="lab-canvas-wrap">
+          <svg id="waveSvg" viewBox="0 0 520 240" style="width:100%;height:auto;background:#0f172a;border-radius:12px;"></svg>
+        </div>
+      </div>
+    `;
+
+    function update() {
+      const f = +container.querySelector("#waveF").value;
+      const A = +container.querySelector("#waveA").value;
+      const v = +container.querySelector("#waveV").value;
+      const lambda = v / (f * 100);
+      const T = 1 / (f * 100);
+      container.querySelector("#vWaveF").textContent = `${f * 100}`;
+      container.querySelector("#vWaveA").textContent = A;
+      container.querySelector("#vWaveV").textContent = v;
+
+      container.querySelector("#waveBanner").innerHTML =
+        `波長 λ ＝ v ÷ f ＝ ${v} ÷ ${f * 100} ＝ <strong style="color:#0369a1">${lambda.toFixed(2)} m</strong><br/>週期 T ＝ 1 ÷ f ＝ <strong>${(T * 1000).toFixed(2)} ms</strong>｜音調：${f >= 5 ? "高音尖銳" : f <= 2 ? "低沉厚實" : "中音適中"}｜響度：${A >= 55 ? "大聲" : A <= 25 ? "小聲" : "中等"}`;
+
+      let d = "";
+      for (let x = 20; x <= 500; x += 2) {
+        const t = ((x - 20) / 480) * f * Math.PI * 2;
+        const y = 120 - Math.sin(t) * A;
+        d += (x === 20 ? "M" : "L") + `${x},${y.toFixed(1)} `;
+      }
+      const oneWavePx = 480 / f;
+      container.querySelector("#waveSvg").innerHTML = `
+        <line x1="20" y1="120" x2="500" y2="120" stroke="#475569" stroke-width="1.5" stroke-dasharray="5,4"/>
+        <path d="${d}" fill="none" stroke="#38bdf8" stroke-width="3.5"/>
+        <line x1="20" y1="26" x2="${20 + oneWavePx}" y2="26" stroke="#fde047" stroke-width="2.5"/>
+        <text x="${20 + oneWavePx / 2}" y="20" text-anchor="middle" font-size="12" font-weight="900" fill="#fde047">1 個波長 λ</text>
+        <line x1="${20 + oneWavePx * 0.25}" y1="120" x2="${20 + oneWavePx * 0.25}" y2="${120 - A}" stroke="#4ade80" stroke-width="2.5"/>
+        <text x="${26 + oneWavePx * 0.25}" y="${120 - A / 2}" font-size="12" font-weight="900" fill="#4ade80">振幅 A</text>
+      `;
+    }
+
+    container.querySelector("#playWaveToneBtn").addEventListener("click", () => {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const f = +container.querySelector("#waveF").value * 100;
+        const A = +container.querySelector("#waveA").value;
+        osc.type = "sine";
+        osc.frequency.value = f;
+        gain.gain.value = (A / 75) * 0.25;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 600);
+      } catch (_) {}
+    });
+
+    container.querySelectorAll("input").forEach((el) => el.addEventListener("input", update));
+    update();
+  }
+
+  // 14. 理化實驗室：比熱與升溫速度對比實驗室（H = m·s·ΔT）
+  function renderSciHeatLab(container) {
+    const MATERIALS = [
+      { name: "純水 (s = 1.00)", s: 1.0, color: "#38bdf8" },
+      { name: "酒精 (s = 0.60)", s: 0.6, color: "#a78bfa" },
+      { name: "鋁塊 (s = 0.22)", s: 0.22, color: "#94a3b8" },
+      { name: "鐵塊 (s = 0.11)", s: 0.11, color: "#64748b" },
+      { name: "銅塊 (s = 0.09)", s: 0.09, color: "#f97316" }
+    ];
+    container.innerHTML = `
+      <div class="lab-grid">
+        <div>
+          <h3>🔥 比熱與升溫速度對比實驗室（H = m·s·ΔT）</h3>
+          <p class="muted-text">把相同熱量同時加在「自選物質」與「等質量純水」上，一眼看懂為什麼比熱越小、升溫越快！</p>
+          <div class="lab-controls">
+            <div class="control-row">
+              <label>選擇測試物質：</label>
+              <select id="heatMat" class="text-input" style="max-width:220px;">
+                ${MATERIALS.map((m, i) => `<option value="${i}" ${i === 3 ? "selected" : ""}>${m.name}</option>`).join("")}
+              </select>
+            </div>
+            <div class="control-row"><label>物質質量 m：<strong id="vHeatM">100</strong> g</label><input type="range" id="heatM" min="50" max="300" step="50" value="100" /></div>
+            <div class="control-row"><label>加熱提供熱量 H：<strong id="vHeatH">1100</strong> cal</label><input type="range" id="heatH" min="500" max="3000" step="100" value="1100" /></div>
+          </div>
+          <div class="lab-banner" id="heatBanner"></div>
+        </div>
+        <div class="lab-canvas-wrap">
+          <svg id="heatSvg" viewBox="0 0 460 250" style="width:100%;height:auto;background:#f8fafc;border-radius:12px;"></svg>
+        </div>
+      </div>
+    `;
+
+    function update() {
+      const mat = MATERIALS[+container.querySelector("#heatMat").value];
+      const m = +container.querySelector("#heatM").value;
+      const H = +container.querySelector("#heatH").value;
+      container.querySelector("#vHeatM").textContent = m;
+      container.querySelector("#vHeatH").textContent = H;
+
+      const dTMat = H / (m * mat.s);
+      const dTWater = H / (m * 1.0);
+      const tMat = Math.min(180, 25 + dTMat);
+      const tWater = Math.min(100, 25 + dTWater);
+
+      container.querySelector("#heatBanner").innerHTML =
+        `<strong>${mat.name}</strong>：ΔT ＝ H ÷ (m×s) ＝ <strong style="color:#dc2626">+${dTMat.toFixed(1)} °C</strong>（末溫 ${tMat.toFixed(1)}°C）<br/>對照組 <strong>等質量純水</strong>：ΔT ＝ <strong style="color:#0369a1">+${dTWater.toFixed(1)} °C</strong>（末溫 ${tWater.toFixed(1)}°C）`;
+
+      const barMat = Math.min(140, (tMat / 180) * 140);
+      const barWater = Math.min(140, (tWater / 180) * 140);
+
+      container.querySelector("#heatSvg").innerHTML = `
+        <text x="120" y="28" text-anchor="middle" font-size="14" font-weight="900" fill="#0f172a">${mat.name.split(" ")[0]}（m=${m}g）</text>
+        <rect x="92" y="46" width="56" height="150" rx="28" fill="#e2e8f0" stroke="#475569" stroke-width="2.5"/>
+        <rect x="102" y="${188 - barMat}" width="36" height="${barMat}" rx="16" fill="#ef4444"/>
+        <text x="120" y="220" text-anchor="middle" font-size="14" font-weight="900" fill="#dc2626">${tMat.toFixed(1)} °C</text>
+        <text x="120" y="238" text-anchor="middle" font-size="11.5" font-weight="700" fill="#64748b">初溫 25°C ➔ 升溫 ${dTMat.toFixed(1)}°C</text>
+
+        <text x="340" y="28" text-anchor="middle" font-size="14" font-weight="900" fill="#0369a1">對照組：純水（m=${m}g）</text>
+        <rect x="312" y="46" width="56" height="150" rx="28" fill="#e2e8f0" stroke="#0284c7" stroke-width="2.5"/>
+        <rect x="322" y="${188 - barWater}" width="36" height="${barWater}" rx="16" fill="#0284c7"/>
+        <text x="340" y="220" text-anchor="middle" font-size="14" font-weight="900" fill="#0369a1">${tWater.toFixed(1)} °C</text>
+        <text x="340" y="238" text-anchor="middle" font-size="11.5" font-weight="700" fill="#64748b">初溫 25°C ➔ 升溫 ${dTWater.toFixed(1)}°C</text>
+      `;
+    }
+
+    container.querySelectorAll("input, select").forEach((el) => el.addEventListener("input", update));
+    update();
+  }
+
+  // 15. 理化實驗室：直線運動 v-t 圖與位移面積實驗室
+  function renderSciMotionLab(container) {
+    container.innerHTML = `
+      <div class="lab-grid">
+        <div>
+          <h3>🏎️ 直線運動 v-t 圖與位移面積實驗室</h3>
+          <p class="muted-text">調整初速度 v₀、加速度 a 與時間 t，直接觀察 v-t 圖的斜率（加速度）與線下黃色面積（總位移）！</p>
+          <div class="lab-controls">
+            <div class="control-row"><label>初速度 v₀：<strong id="vMotV0">4</strong> m/s</label><input type="range" id="motV0" min="0" max="16" value="4" /></div>
+            <div class="control-row"><label>加速度 a：<strong id="vMotA">2</strong> m/s²</label><input type="range" id="motA" min="-2" max="5" step="0.5" value="2" /></div>
+            <div class="control-row"><label>經過時間 t：<strong id="vMotT">6</strong> s</label><input type="range" id="motT" min="2" max="10" value="6" /></div>
+          </div>
+          <div class="lab-banner" id="motionBanner"></div>
+        </div>
+        <div class="lab-canvas-wrap">
+          <svg id="motionSvg" viewBox="0 0 460 250" style="width:100%;height:auto;background:#f8fafc;border-radius:12px;"></svg>
+        </div>
+      </div>
+    `;
+
+    function update() {
+      const v0 = +container.querySelector("#motV0").value;
+      const a = +container.querySelector("#motA").value;
+      const t = +container.querySelector("#motT").value;
+      container.querySelector("#vMotV0").textContent = v0;
+      container.querySelector("#vMotA").textContent = a;
+      container.querySelector("#vMotT").textContent = t;
+
+      const vEnd = v0 + a * t;
+      const disp = v0 * t + 0.5 * a * t * t;
+      const typeLabel = a === 0 ? "等速度運動（水平線）" : a > 0 ? "等加速度運動（斜向右上方）" : "等減速度運動（斜向右下方）";
+
+      container.querySelector("#motionBanner").innerHTML =
+        `運動類型：<strong>${typeLabel}</strong><br/>末速度 v ＝ v₀ + a·t ＝ <strong style="color:#0369a1">${vEnd.toFixed(1)} m/s</strong><br/>總位移 Δx（線下面積）＝ ½(v₀+v)·t ＝ <strong style="color:#d97706">${disp.toFixed(1)} m</strong>`;
+
+      const ox = 55;
+      const oy = 185;
+      const maxT = 10;
+      const maxV = 45;
+      const xEnd = ox + (t / maxT) * 360;
+      const yStart = Math.max(25, Math.min(225, oy - (v0 / maxV) * 155));
+      const yEnd = Math.max(25, Math.min(225, oy - (vEnd / maxV) * 155));
+
+      container.querySelector("#motionSvg").innerHTML = `
+        <line x1="${ox}" y1="${oy}" x2="430" y2="${oy}" stroke="#334155" stroke-width="2"/>
+        <line x1="${ox}" y1="225" x2="${ox}" y2="20" stroke="#334155" stroke-width="2"/>
+        <text x="430" y="${oy + 18}" text-anchor="end" font-size="12" font-weight="800" fill="#334155">時間 t (s)</text>
+        <text x="${ox - 8}" y="30" text-anchor="end" font-size="12" font-weight="800" fill="#334155">v (m/s)</text>
+        <polygon points="${ox},${oy} ${ox},${yStart} ${xEnd},${yEnd} ${xEnd},${oy}" fill="#fde68a" opacity="0.78"/>
+        <line x1="${ox}" y1="${yStart}" x2="${xEnd}" y2="${yEnd}" stroke="#dc2626" stroke-width="3.5"/>
+        <circle cx="${ox}" cy="${yStart}" r="5" fill="#0284c7"/>
+        <circle cx="${xEnd}" cy="${yEnd}" r="5" fill="#dc2626"/>
+        <text x="${(ox + xEnd) / 2}" y="${Math.min(oy - 10, (oy + Math.min(yStart, yEnd)) / 2 + 12)}" text-anchor="middle" font-size="13" font-weight="900" fill="#92400e">位移面積 = ${disp.toFixed(1)} m</text>
+        <text x="${xEnd}" y="${oy + 16}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">t = ${t}s</text>
+        <text x="${xEnd + 6}" y="${yEnd - 6}" font-size="11.5" font-weight="900" fill="#dc2626">v=${vEnd.toFixed(1)}</text>
+      `;
+    }
+
+    container.querySelectorAll("input").forEach((el) => el.addEventListener("input", update));
+    update();
+  }
+
   const registry = {
     fraction: renderFractionLab,
     numberline: renderNumberLineLab,
@@ -815,7 +1141,11 @@ window.MathLabs = (function () {
     eng_builder: renderEngBuilderLab,
     sci_density: renderSciDensityLab,
     sci_ph: renderSciPhLab,
-    sci_ohm: renderSciOhmLab
+    sci_ohm: renderSciOhmLab,
+    sci_optics: renderSciOpticsLab,
+    sci_wave: renderSciWaveLab,
+    sci_heat: renderSciHeatLab,
+    sci_motion: renderSciMotionLab
   };
 
   return {
