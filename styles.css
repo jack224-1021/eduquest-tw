@@ -2444,3 +2444,48 @@ sup.math-sup {
   font-weight: 800;
   margin-left: 1px;
 }
+
+/* ==================== 觀念圖解 SVG 卡片樣式 ==================== */
+.visual-diagram-section {
+  background: linear-gradient(135deg, #f0f9ff 0%, #ffffff 100%) !important;
+  border: 1.5px solid #38bdf8 !important;
+}
+
+.visual-diagram-box {
+  background: #ffffff;
+  border: 1.5px solid #7dd3fc;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.visual-diagram-title {
+  font-size: 13px;
+  font-weight: 900;
+  color: #0369a1;
+  margin-bottom: 6px;
+}
+
+.visual-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.concept-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.visual-diagram-caption {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: #e0f2fe;
+  color: #0c4a6e;
+  font-size: 12.8px;
+  line-height: 1.55;
+}

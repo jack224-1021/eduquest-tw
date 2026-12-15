@@ -506,12 +506,24 @@
               )
               .join("");
 
+            const diagram = window.VisualDiagrams ? window.VisualDiagrams.get(u) : null;
+            const drawerDiagramHtml = diagram
+              ? `
+                <div class="visual-diagram-box compact">
+                  <div class="visual-diagram-title">🖼️ 圖解觀念：${formatMathHTML(diagram.title)}</div>
+                  <div class="visual-svg-wrap">${diagram.svg}</div>
+                  <div class="visual-diagram-caption">💡 <strong>看圖解說：</strong>${formatMathHTML(diagram.caption)}</div>
+                </div>
+              `
+              : "";
+
             const fullSummaryHtml = `
               <div class="chapter-summary-drawer" id="summary-${u.id}" style="display:none;">
                 <div class="summary-drawer-head">
-                  <span>📑 ${u.chapterLabel} 完整重點整理</span>
+                  <span>📑 ${u.chapterLabel} 完整重點整理（含圖解）</span>
                   <span class="summary-drawer-sub">${u.semLabel}</span>
                 </div>
+                ${drawerDiagramHtml}
                 <div class="summary-kp-grid">
                   ${(u.keyPoints || [])
                     .map(
@@ -745,7 +757,21 @@
       .map((kp) => `<li><strong>${formatMathHTML(kp.title)}</strong> ➔ <code>${formatMathHTML(kp.formula)}</code></li>`)
       .join("");
 
+    const diagram = window.VisualDiagrams ? window.VisualDiagrams.get(unit) : null;
+    const diagramHtml = diagram
+      ? `
+        <div class="qs-section visual-diagram-section">
+          <div class="qs-section-title">🖼️ 圖解觀念：${formatMathHTML(diagram.title)}</div>
+          <div class="visual-svg-wrap">${diagram.svg}</div>
+          <div class="visual-diagram-caption">💡 <strong>看圖 10 秒懂原理：</strong>${formatMathHTML(diagram.caption)}</div>
+        </div>
+      `
+      : "";
+
     quickSheetEl.innerHTML = `
+      <!-- 0. 圖解觀念（不再只背公式，看圖立刻釐清原理！） -->
+      ${diagramHtml}
+
       <!-- 1. 核心觀念與公式詳解 -->
       <div class="qs-section">
         <div class="qs-section-title">① 本章核心觀念與必背公式詳解</div>
