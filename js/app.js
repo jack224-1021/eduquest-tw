@@ -22,7 +22,7 @@
     { id: "npc_3", name: "英文快手小宇 (挑戰者)", avatar: "🦁", email: "系統陪跑學霸", weeklyBestScore: 65, weeklyAttempts: [{ score: 65 }], xp: 210, onlineSeconds: 1080, totalCorrect: 12, totalAttempted: 15, isNpc: true }
   ];
 
-  // 將所有儲存格/計算機式的 ^ 指數語法（例如 a^m、a^(m+n)、10^n）轉成真正數學上標 <sup>
+  // 將所有 ^ 指數語法（例如 a^m、a^(m+n)、10^4）與 Unicode 上標數字，統一轉成清晰課本數學上標 <sup>
   function formatMathHTML(raw) {
     if (raw === null || raw === undefined) return "";
     let s = String(raw)
@@ -33,6 +33,12 @@
     s = s.replace(/\^\(([^()]+)\)/g, '<sup class="math-sup">$1</sup>');
     // 支援單一字元或數字指數如 a^m、10^n、2^5、x^2
     s = s.replace(/\^([A-Za-z0-9\-+]+)/g, '<sup class="math-sup">$1</sup>');
+    // 同步將 Unicode 上標字元（⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻）轉成統一清晰的 HTML <sup>，避免不同系統字型大小不一
+    const supMap = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁺": "+", "⁻": "-" };
+    s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+/g, (seq) => {
+      const normal = seq.split("").map((ch) => supMap[ch] || ch).join("");
+      return `<sup class="math-sup">${normal}</sup>`;
+    });
     return s;
   }
 
@@ -888,7 +894,7 @@
     document.getElementById("quizComboBanner").textContent = p.combo >= 2 ? `🔥 ${p.combo} 連擊中！` : "";
     document.getElementById("quizSessionCorrect").textContent = quizSessionCorrect;
     document.getElementById("quizSessionTotal").textContent = quizSessionTotal;
-    document.getElementById("quizPrompt").textContent = currentQuestion.prompt;
+    document.getElementById("quizPrompt").innerHTML = formatMathHTML(currentQuestion.prompt).replace(/\n/g, "<br/>");
 
     document.getElementById("quizHintBox").style.display = "none";
     document.getElementById("quizFeedbackBox").style.display = "none";
@@ -898,7 +904,7 @@
     const optsEl = document.getElementById("quizOptions");
     const labels = ["A", "B", "C", "D"];
     optsEl.innerHTML = currentQuestion.options
-      .map((opt, i) => `<button class="option-btn" data-idx="${i}"><strong>${labels[i]}.</strong> ${opt}</button>`)
+      .map((opt, i) => `<button class="option-btn" data-idx="${i}"><strong>${labels[i]}.</strong> ${formatMathHTML(opt)}</button>`)
       .join("");
     optsEl.querySelectorAll(".option-btn").forEach((btn) => {
       btn.addEventListener("click", () => handleAnswer(+btn.dataset.idx));
@@ -1157,13 +1163,13 @@
     document.getElementById("bossHpText").textContent = bossState.hp;
     document.getElementById("bossHpFill").style.width = `${Math.round((bossState.hp / bossState.boss.hp) * 100)}%`;
     document.getElementById("bossScore").textContent = bossState.score;
-    document.getElementById("bossPrompt").textContent = `【${bossState.q.unitTitle}】\n${bossState.q.prompt}`;
+    document.getElementById("bossPrompt").innerHTML = `${formatMathHTML(`【${bossState.q.unitTitle}】`)}<br/>${formatMathHTML(bossState.q.prompt).replace(/\n/g, "<br/>")}`;
     document.getElementById("bossFeedback").style.display = "none";
 
     const optsEl = document.getElementById("bossOptions");
     const labels = ["A", "B", "C", "D"];
     optsEl.innerHTML = bossState.q.options
-      .map((o, i) => `<button class="option-btn" data-idx="${i}"><strong>${labels[i]}.</strong> ${o}</button>`)
+      .map((o, i) => `<button class="option-btn" data-idx="${i}"><strong>${labels[i]}.</strong> ${formatMathHTML(o)}</button>`)
       .join("");
     optsEl.querySelectorAll(".option-btn").forEach((btn) => {
       btn.addEventListener("click", () => answerBoss(+btn.dataset.idx));
@@ -1335,14 +1341,14 @@
     document.getElementById("contestLiveScore").textContent = contestState.score;
     document.getElementById("contestProgressBar").style.width = `${((contestState.index + 1) / contestState.questions.length) * 100}%`;
 
-    document.getElementById("contestPrompt").textContent = `【${q.unitTitle}】\n${q.prompt}`;
+    document.getElementById("contestPrompt").innerHTML = `${formatMathHTML(`【${q.unitTitle}】`)}<br/>${formatMathHTML(q.prompt).replace(/\n/g, "<br/>")}`;
     document.getElementById("contestFeedback").style.display = "none";
     document.getElementById("nextContestBtn").style.display = "none";
 
     const optsEl = document.getElementById("contestOptions");
     const labels = ["A", "B", "C", "D"];
     optsEl.innerHTML = q.options
-      .map((o, i) => `<button class="option-btn" data-idx="${i}"><strong>${labels[i]}.</strong> ${o}</button>`)
+      .map((o, i) => `<button class="option-btn" data-idx="${i}"><strong>${labels[i]}.</strong> ${formatMathHTML(o)}</button>`)
       .join("");
     optsEl.querySelectorAll(".option-btn").forEach((btn) => {
       btn.addEventListener("click", () => answerContest(+btn.dataset.idx));
@@ -1890,7 +1896,7 @@
   document.getElementById("showHintBtn").addEventListener("click", () => {
     if (!currentQuestion) return;
     const box = document.getElementById("quizHintBox");
-    box.textContent = `💡 第一步提示：${currentQuestion.hint}`;
+    box.innerHTML = `💡 第一步提示：${formatMathHTML(currentQuestion.hint)}`;
     box.style.display = "block";
     document.getElementById("showHintBtn").disabled = true;
   });
