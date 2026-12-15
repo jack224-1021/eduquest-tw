@@ -652,50 +652,51 @@
     }
   };
 
-  // 若單元尚未有專屬圖解，自動依該章節核心觀念繪製「視覺化觀念架構流程圖 SVG」，確保 62 章皆有圖解！
-  function escXml(str) {
-    return String(str || "")
+  // 若單元尚未有專屬 SVG 示意圖，自動產生「零截斷・自動換行」的視覺化觀念流程圖，確保標題、公式、口訣 100% 完整顯示！
+  function escHtml(str) {
+    let s = String(str || "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+    s = s.replace(/\^\(([^()]+)\)/g, '<sup class="math-sup">$1</sup>');
+    s = s.replace(/\^([A-Za-z0-9\-+]+)/g, '<sup class="math-sup">$1</sup>');
+    const supMap = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁺": "+", "⁻": "-" };
+    s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+/g, (seq) => {
+      const normal = seq.split("").map((ch) => supMap[ch] || ch).join("");
+      return `<sup class="math-sup">${normal}</sup>`;
+    });
+    return s;
   }
 
   function buildGenericFlowSVG(unit) {
-    const kps = (unit.keyPoints || []).slice(0, 3);
-    const boxW = 186;
-    const gap = 16;
-    const startX = 24;
-    const boxes = kps
+    const kps = unit.keyPoints || [];
+    const themes = ["flow-blue", "flow-amber", "flow-green", "flow-purple"];
+    const nodesHtml = kps
       .map((kp, i) => {
-        const x = startX + i * (boxW + gap);
-        const colors = [
-          { bg: "#dbeafe", stroke: "#2563eb", title: "#1e3a8a" },
-          { bg: "#fef3c7", stroke: "#d97706", title: "#92400e" },
-          { bg: "#dcfce7", stroke: "#16a34a", title: "#166534" }
-        ][i % 3];
-        const shortTitle = escXml(String(kp.title || "").slice(0, 12));
-        const shortFormula = escXml(String(kp.formula || "").slice(0, 18));
-        const arrow = i < kps.length - 1 ? `<text x="${x + boxW + gap / 2}" y="98" text-anchor="middle" font-size="16" font-weight="900" fill="#64748b">➔</text>` : "";
+        const cls = themes[i % themes.length];
+        const arrow = i < kps.length - 1 ? `<div class="flow-arrow" aria-hidden="true">➔</div>` : "";
         return `
-          <rect x="${x}" y="44" width="${boxW}" height="96" rx="12" fill="${colors.bg}" stroke="${colors.stroke}" stroke-width="2"/>
-          <text x="${x + boxW / 2}" y="70" text-anchor="middle" font-size="12" font-weight="900" fill="${colors.title}">觀念 ${i + 1}</text>
-          <text x="${x + boxW / 2}" y="94" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">${shortTitle}</text>
-          <text x="${x + boxW / 2}" y="122" text-anchor="middle" font-size="11" font-weight="700" fill="${colors.title}">${shortFormula}</text>
+          <div class="flow-node ${cls}">
+            <div class="flow-node-badge">觀念 ${i + 1}</div>
+            <div class="flow-node-title">${escHtml(kp.title)}</div>
+            <div class="flow-node-formula">${escHtml(kp.formula)}</div>
+          </div>
           ${arrow}
         `;
       })
       .join("");
+
     return {
       title: `${unit.chapterLabel || ""} 觀念脈絡圖解（一步步連起來看）`,
-      caption: `掌握這 ${kps.length} 個核心觀念的先後順序，搭配下方例題與記憶口訣，就能輕鬆拿穩本章分數！`,
-      svg: `<svg viewBox="0 0 640 195" class="concept-svg" xmlns="http://www.w3.org/2000/svg">
-        <rect x="0" y="0" width="640" height="195" rx="14" fill="#f8fafc"/>
-        <text x="320" y="26" text-anchor="middle" font-size="14" font-weight="900" fill="#0f172a">${escXml(unit.title)} ── 核心解題思維架構</text>
-        ${boxes}
-        <rect x="24" y="154" width="592" height="28" rx="8" fill="#0f172a"/>
-        <text x="320" y="173" text-anchor="middle" font-size="12" font-weight="800" fill="#fde047">🧠 記憶口訣：${escXml(String(unit.mnemonic || "").slice(0, 36))}</text>
-      </svg>`
+      caption: `掌握這 ${kps.length} 個核心觀念的完整公式與順序，搭配下方例題與記憶口訣，就能輕鬆拿穩本章分數！`,
+      svg: `
+        <div class="flow-diagram-card">
+          <div class="flow-diagram-head">${escHtml(unit.title)} ── 核心解題思維架構</div>
+          <div class="flow-nodes-row">${nodesHtml}</div>
+          <div class="flow-mnemonic-bar">🧠 記憶口訣：${escHtml(unit.mnemonic || "")}</div>
+        </div>
+      `
     };
   }
 

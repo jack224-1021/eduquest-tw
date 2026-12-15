@@ -2489,3 +2489,106 @@ sup.math-sup {
   font-size: 12.8px;
   line-height: 1.55;
 }
+
+/* 零截斷響應式觀念流程圖卡（完整顯示所有公式與標題） */
+.flow-diagram-card {
+  padding: 16px;
+  background: #f8fafc;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.flow-diagram-head {
+  text-align: center;
+  font-size: 15px;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.flow-nodes-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: 10px;
+}
+
+.flow-node {
+  flex: 1 1 180px;
+  min-width: 170px;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+}
+
+.flow-node.flow-blue   { background: #eff6ff; border-color: #2563eb; }
+.flow-node.flow-amber  { background: #fffbeb; border-color: #d97706; }
+.flow-node.flow-green  { background: #f0fdf4; border-color: #16a34a; }
+.flow-node.flow-purple { background: #faf5ff; border-color: #7c3aed; }
+
+.flow-node-badge {
+  font-size: 12px;
+  font-weight: 900;
+  color: #0369a1;
+}
+
+.flow-node.flow-amber  .flow-node-badge { color: #b45309; }
+.flow-node.flow-green  .flow-node-badge { color: #15803d; }
+.flow-node.flow-purple .flow-node-badge { color: #6d28d9; }
+
+.flow-node-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #0f172a;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.flow-node-formula {
+  margin-top: auto;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.85);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1e3a8a;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.flow-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 900;
+  color: #64748b;
+}
+
+@media (max-width: 680px) {
+  .flow-arrow {
+    width: 100%;
+    transform: rotate(90deg);
+    font-size: 14px;
+  }
+}
+
+.flow-mnemonic-bar {
+  background: #0f172a;
+  color: #fde047;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.55;
+  word-break: break-word;
+}
