@@ -237,43 +237,109 @@
   let bossTimerId = null;
   let bossState = null;
 
+  // 持久化儲存：優先 localStorage，若同網域(github.io)其他網站佔滿 5MB 空間則自動改存 sessionStorage ＋ IndexedDB（永不爆空間！）
+  const IDB_NAME = "eduquest_tw_idb_v1";
+  const IDB_STORE = "kv";
+
+  function idbWrite(val) {
+    try {
+      if (!window.indexedDB) return;
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+          req.result.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => {
+        try {
+          const tx = req.result.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).put(val, STORAGE_KEY);
+        } catch (_) {}
+      };
+    } catch (_) {}
+  }
+
+  function idbHydrate(onLoaded) {
+    try {
+      if (!window.indexedDB) return;
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+          req.result.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => {
+        try {
+          const tx = req.result.transaction(IDB_STORE, "readonly");
+          const getReq = tx.objectStore(IDB_STORE).get(STORAGE_KEY);
+          getReq.onsuccess = () => {
+            if (getReq.result) onLoaded(getReq.result);
+          };
+        } catch (_) {}
+      };
+    } catch (_) {}
+  }
+
+  function persistStoreSilently() {
+    // 防止錯題本無限成長佔空間，最多保留最新 80 題
+    Object.values(store.profiles || {}).forEach((pr) => {
+      if (Array.isArray(pr.mistakes) && pr.mistakes.length > 80) {
+        pr.mistakes = pr.mistakes.slice(0, 80);
+      }
+    });
+    const serialized = JSON.stringify(store);
+    idbWrite(serialized);
+    try {
+      localStorage.setItem(STORAGE_KEY, serialized);
+      return;
+    } catch (_) {
+      // 同網域 localStorage 空間已滿時，自動切換至 sessionStorage + IndexedDB，絕不中斷登入！
+      try {
+        sessionStorage.setItem(STORAGE_KEY, serialized);
+      } catch (_) {}
+    }
+  }
+
   function loadStore() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY) || sessionStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultStore();
-      const parsed = JSON.parse(raw);
-      if (!parsed.profiles || !Object.keys(parsed.profiles).length) return defaultStore();
-      const today = todayStr();
-      const wk = getWeekKey();
-      Object.values(parsed.profiles).forEach((p) => {
-        if (p.lastVisitDate !== today) {
-          const diffDays = Math.round((new Date(today) - new Date(p.lastVisitDate)) / 86400000);
-          p.streak = diffDays === 1 ? (p.streak || 1) + 1 : 1;
-          p.todaySeconds = 0;
-          p.lastVisitDate = today;
-        }
-        if (p.weekKey !== wk) {
-          p.weeklyBestScore = 0;
-          p.weeklyAttempts = [];
-          p.weekKey = wk;
-        }
-        if (typeof p.weeklyBestScore !== "number") p.weeklyBestScore = 0;
-        if (!Array.isArray(p.weeklyAttempts)) p.weeklyAttempts = [];
-        p.subjectStats = p.subjectStats || {
-          math: { correct: 0, attempted: 0 },
-          english: { correct: 0, attempted: 0 },
-          science: { correct: 0, attempted: 0 }
-        };
-        p.bossRecords = p.bossRecords || {};
-        p.solvedExams = p.solvedExams || [];
-        if (p.email || (p.name && p.name !== "訪客玩家")) {
-          p.isCustomized = true;
-        }
-      });
-      return parsed;
+      return normalizeParsedStore(JSON.parse(raw));
     } catch {
       return defaultStore();
     }
+  }
+
+  function normalizeParsedStore(parsed) {
+    if (!parsed || !parsed.profiles || !Object.keys(parsed.profiles).length) return defaultStore();
+    const today = todayStr();
+    const wk = getWeekKey();
+    Object.values(parsed.profiles).forEach((p) => {
+      if (p.lastVisitDate !== today) {
+        const diffDays = Math.round((new Date(today) - new Date(p.lastVisitDate)) / 86400000);
+        p.streak = diffDays === 1 ? (p.streak || 1) + 1 : 1;
+        p.todaySeconds = 0;
+        p.lastVisitDate = today;
+      }
+      if (p.weekKey !== wk) {
+        p.weeklyBestScore = 0;
+        p.weeklyAttempts = [];
+        p.weekKey = wk;
+      }
+      if (typeof p.weeklyBestScore !== "number") p.weeklyBestScore = 0;
+      if (!Array.isArray(p.weeklyAttempts)) p.weeklyAttempts = [];
+      p.subjectStats = p.subjectStats || {
+        math: { correct: 0, attempted: 0 },
+        english: { correct: 0, attempted: 0 },
+        science: { correct: 0, attempted: 0 }
+      };
+      p.bossRecords = p.bossRecords || {};
+      p.solvedExams = p.solvedExams || [];
+      if (p.email || (p.name && p.name !== "訪客玩家")) {
+        p.isCustomized = true;
+      }
+    });
+    return parsed;
   }
 
   function activeProfile() {
@@ -281,7 +347,7 @@
   }
 
   function saveStore() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    persistStoreSilently();
     renderHUD();
   }
 
@@ -414,7 +480,7 @@
       const p = activeProfile();
       p.onlineSeconds = (p.onlineSeconds || 0) + 5;
       p.todaySeconds = (p.todaySeconds || 0) + 5;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      persistStoreSilently();
       document.getElementById("hudOnlineTime").textContent = formatDuration(p.todaySeconds);
     }
   }, 5000);
@@ -2054,4 +2120,20 @@
 
   renderHUD();
   renderMap();
+
+  // 若 localStorage 無紀錄（例如同網域已滿改存 IndexedDB），自動從 IndexedDB 還原永久紀錄
+  idbHydrate((raw) => {
+    try {
+      const cur = activeProfile();
+      if (!cur || !cur.isCustomized) {
+        const restored = normalizeParsedStore(JSON.parse(raw));
+        const restoredActive = restored.profiles[restored.activeId];
+        if (restoredActive && (restoredActive.isCustomized || restoredActive.xp > 0)) {
+          store = restored;
+          renderHUD();
+          renderMap();
+        }
+      }
+    } catch (_) {}
+  });
 })();
