@@ -22,6 +22,20 @@
     { id: "npc_3", name: "英文快手小宇 (挑戰者)", avatar: "🦁", email: "系統陪跑學霸", weeklyBestScore: 65, weeklyAttempts: [{ score: 65 }], xp: 210, onlineSeconds: 1080, totalCorrect: 12, totalAttempted: 15, isNpc: true }
   ];
 
+  // 將所有儲存格/計算機式的 ^ 指數語法（例如 a^m、a^(m+n)、10^n）轉成真正數學上標 <sup>
+  function formatMathHTML(raw) {
+    if (raw === null || raw === undefined) return "";
+    let s = String(raw)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    // 支援括號指數如 a^(m+n)、10^(4+3)、10^(-4)
+    s = s.replace(/\^\(([^()]+)\)/g, '<sup class="math-sup">$1</sup>');
+    // 支援單一字元或數字指數如 a^m、10^n、2^5、x^2
+    s = s.replace(/\^([A-Za-z0-9\-+]+)/g, '<sup class="math-sup">$1</sup>');
+    return s;
+  }
+
   // 嚴格依台灣 108 課綱「年級 ➔ 學期 ➔ 第 1 章～最後一章」順序編排三科 62 章節
   const CHAPTER_CATALOG = {
     // 📐 數學（26 章）
@@ -481,7 +495,7 @@
             const previewPoints = (u.keyPoints || [])
               .map(
                 (kp) =>
-                  `<li><span class="kp-preview-title">${kp.title}</span><code class="kp-preview-formula">${kp.formula}</code></li>`
+                  `<li><span class="kp-preview-title">${formatMathHTML(kp.title)}</span><code class="kp-preview-formula">${formatMathHTML(kp.formula)}</code></li>`
               )
               .join("");
 
@@ -496,9 +510,9 @@
                     .map(
                       (kp, idx) => `
                     <div class="summary-kp-box">
-                      <div class="summary-kp-title">重點 ${idx + 1}：${kp.title}</div>
-                      <div class="summary-kp-desc">${kp.desc}</div>
-                      <div class="summary-kp-formula">${kp.formula}</div>
+                      <div class="summary-kp-title">重點 ${idx + 1}：${formatMathHTML(kp.title)}</div>
+                      <div class="summary-kp-desc">${formatMathHTML(kp.desc)}</div>
+                      <div class="summary-kp-formula">${formatMathHTML(kp.formula)}</div>
                     </div>
                   `
                     )
@@ -507,23 +521,23 @@
                 <div class="summary-bottom-two">
                   <div class="summary-trap-box">
                     <strong>⚠️ 必考避坑提醒</strong>
-                    <ul>${(u.traps || []).map((t) => `<li>${t}</li>`).join("")}</ul>
+                    <ul>${(u.traps || []).map((t) => `<li>${formatMathHTML(t)}</li>`).join("")}</ul>
                   </div>
                   <div class="summary-mnemonic-box">
                     <strong>🧠 學霸記憶口訣</strong>
-                    <p>${u.mnemonic || ""}</p>
+                    <p>${formatMathHTML(u.mnemonic || "")}</p>
                     ${
                       u.example
                         ? `<div class="summary-ex-mini">
-                            <strong>💡 經典例題：</strong>${u.example.question}
-                            <div class="summary-ex-steps">${(u.example.steps || []).map((s) => `<div>• ${s}</div>`).join("")}</div>
+                            <strong>💡 經典例題：</strong>${formatMathHTML(u.example.question)}
+                            <div class="summary-ex-steps">${(u.example.steps || []).map((s) => `<div>• ${formatMathHTML(s)}</div>`).join("")}</div>
                           </div>`
                         : ""
                     }
                   </div>
                 </div>
                 <div class="summary-drawer-takeaway">
-                  <strong>🎯 本章核心重點總結：</strong>${u.tagline} ── 必背 ${(u.keyPoints || []).map((kp) => `「${kp.title}」`).join("、")}。
+                  <strong>🎯 本章核心重點總結：</strong>${formatMathHTML(u.tagline)} ── 必背 ${(u.keyPoints || []).map((kp) => `「${formatMathHTML(kp.title)}」`).join("、")}。
                 </div>
               </div>
             `;
@@ -686,9 +700,9 @@
       .map(
         (kp, idx) => `
         <div class="qs-concept-row">
-          <div class="qs-concept-title">重點 ${idx + 1}：${kp.title}</div>
-          <div class="qs-concept-desc">${kp.desc}</div>
-          <div class="qs-concept-formula">公式／規則：<code>${kp.formula}</code></div>
+          <div class="qs-concept-title">重點 ${idx + 1}：${formatMathHTML(kp.title)}</div>
+          <div class="qs-concept-desc">${formatMathHTML(kp.desc)}</div>
+          <div class="qs-concept-formula">公式／規則：<code>${formatMathHTML(kp.formula)}</code></div>
         </div>
       `
       )
@@ -698,9 +712,9 @@
       ? `
         <div class="qs-example-card classic">
           <div class="qs-ex-badge">📘 經典必考例題 1（課本標準解法）</div>
-          <div class="qs-ex-q"><strong>題目：</strong>${ex.question}</div>
+          <div class="qs-ex-q"><strong>題目：</strong>${formatMathHTML(ex.question)}</div>
           <div class="qs-ex-steps">
-            ${(ex.steps || []).map((s, i) => `<div class="qs-ex-step"><span class="step-dot">${i + 1}</span><span>${s}</span></div>`).join("")}
+            ${(ex.steps || []).map((s, i) => `<div class="qs-ex-step"><span class="step-dot">${i + 1}</span><span>${formatMathHTML(s)}</span></div>`).join("")}
           </div>
         </div>
       `
@@ -711,17 +725,17 @@
         (q, i) => `
         <div class="qs-example-card">
           <div class="qs-ex-badge">⚡ 實戰演練例題 ${i + 2}（附完整破題解法）</div>
-          <div class="qs-ex-q"><strong>題目：</strong>${q.prompt}</div>
-          ${q.hint ? `<div class="qs-ex-hint"><strong>💡 破題思路：</strong>${q.hint}</div>` : ""}
-          <div class="qs-ex-ans"><strong>✅ 標準答案：</strong><span>${q.answer}</span></div>
-          <div class="qs-ex-sol"><strong>📝 詳細解法：</strong>${String(q.explanation).replace(/\n/g, "<br/>")}</div>
+          <div class="qs-ex-q"><strong>題目：</strong>${formatMathHTML(q.prompt)}</div>
+          ${q.hint ? `<div class="qs-ex-hint"><strong>💡 破題思路：</strong>${formatMathHTML(q.hint)}</div>` : ""}
+          <div class="qs-ex-ans"><strong>✅ 標準答案：</strong><span>${formatMathHTML(q.answer)}</span></div>
+          <div class="qs-ex-sol"><strong>📝 詳細解法：</strong>${formatMathHTML(q.explanation).replace(/\n/g, "<br/>")}</div>
         </div>
       `
       )
       .join("");
 
     const keyChecklistHtml = kps
-      .map((kp) => `<li><strong>${kp.title}</strong> ➔ <code>${kp.formula}</code></li>`)
+      .map((kp) => `<li><strong>${formatMathHTML(kp.title)}</strong> ➔ <code>${formatMathHTML(kp.formula)}</code></li>`)
       .join("");
 
     quickSheetEl.innerHTML = `
@@ -830,19 +844,19 @@
       .map(
         (kp) => `
         <div class="kp-item">
-          <strong>${kp.title}</strong>
-          <div>${kp.desc}</div>
-          <span class="kp-formula">${kp.formula}</span>
+          <strong>${formatMathHTML(kp.title)}</strong>
+          <div>${formatMathHTML(kp.desc)}</div>
+          <span class="kp-formula">${formatMathHTML(kp.formula)}</span>
         </div>
       `
       )
       .join("");
 
-    document.getElementById("studyTraps").innerHTML = currentUnit.traps.map((t) => `<li>${t}</li>`).join("");
-    document.getElementById("studyMnemonic").textContent = currentUnit.mnemonic;
+    document.getElementById("studyTraps").innerHTML = currentUnit.traps.map((t) => `<li>${formatMathHTML(t)}</li>`).join("");
+    document.getElementById("studyMnemonic").innerHTML = formatMathHTML(currentUnit.mnemonic);
     document.getElementById("studyExampleBox").innerHTML = `
-      <div class="example-q">題目：${currentUnit.example.question}</div>
-      ${currentUnit.example.steps.map((s) => `<div class="example-step">${s}</div>`).join("")}
+      <div class="example-q">題目：${formatMathHTML(currentUnit.example.question)}</div>
+      ${currentUnit.example.steps.map((s) => `<div class="example-step">${formatMathHTML(s)}</div>`).join("")}
     `;
 
     updateUnitMasteryCard();

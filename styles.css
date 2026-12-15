@@ -2433,3 +2433,14 @@ body {
 .summary-drawer-takeaway strong {
   color: #fde047;
 }
+
+/* 真正數學課本上標指數樣式 */
+sup.math-sup {
+  font-size: 0.72em;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+  top: -0.48em;
+  font-weight: 800;
+  margin-left: 1px;
+}

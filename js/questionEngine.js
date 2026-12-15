@@ -202,17 +202,19 @@ window.QuestionEngine = (function () {
 
     // 6. 國一上：指數律與科學記號
     g7_exponent() {
+      const toSup = (val) =>
+        String(val).replace(/[0-9+\-]/g, (ch) => ({ "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "+": "⁺", "-": "⁻" }[ch] || ch));
       const base = pick([2, 3, 5, 10]);
       const m = randInt(4, 9);
       const n = randInt(2, 5);
       const k = randInt(1, 3);
       const ansPow = m + n - k;
       return makeTextMCQ(
-        `利用指數律化簡：${base}^${m} × ${base}^${n} ÷ ${base}^${k} ＝ ？`,
-        `${base}^${ansPow}`,
-        [`${base}^${m * n - k}`, `${base}^${m + n + k}`, `${base}^${Math.max(1, m - n + k)}`],
+        `利用指數律化簡：${base}${toSup(m)} × ${base}${toSup(n)} ÷ ${base}${toSup(k)} ＝ ？`,
+        `${base}${toSup(ansPow)}`,
+        [`${base}${toSup(m * n - k)}`, `${base}${toSup(m + n + k)}`, `${base}${toSup(Math.max(1, m - n + k))}`],
         `同底數相乘「指數相加」，相除「指數相減」！`,
-        `指數部分計算：${m} + ${n} - ${k} = ${ansPow}\n所以結果為 ${base}^${ansPow}`,
+        `指數部分計算：${m} + ${n} - ${k} = ${ansPow}\n所以結果為 ${base}${toSup(ansPow)}`,
         "g7_exponent"
       );
     },
