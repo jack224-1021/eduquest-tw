@@ -22,11 +22,118 @@
     { id: "npc_3", name: "英文快手小宇 (挑戰者)", avatar: "🦁", email: "系統陪跑學霸", weeklyBestScore: 65, weeklyAttempts: [{ score: 65 }], xp: 210, onlineSeconds: 1080, totalCorrect: 12, totalAttempted: 15, isNpc: true }
   ];
 
+  // 嚴格依台灣 108 課綱「年級 ➔ 學期 ➔ 第 1 章～最後一章」順序編排三科 62 章節
+  const CHAPTER_CATALOG = {
+    // 📐 數學（26 章）
+    elem_ops:          { semKey: "elem_0", semLabel: "🌱 國小基礎銜接", semOrder: 1, ch: 1 },
+    elem_fraction:     { semKey: "elem_0", semLabel: "🌱 國小基礎銜接", semOrder: 1, ch: 2 },
+    elem_factor:       { semKey: "elem_0", semLabel: "🌱 國小基礎銜接", semOrder: 1, ch: 3 },
+    elem_ratio:        { semKey: "elem_0", semLabel: "🌱 國小基礎銜接", semOrder: 1, ch: 4 },
+
+    g7_negative:       { semKey: "g7_1", semLabel: "📘 國一上學期（七上）", semOrder: 2, ch: 1 },
+    g7_exponent:       { semKey: "g7_1", semLabel: "📘 國一上學期（七上）", semOrder: 2, ch: 2 },
+    g7_fraction_ops:   { semKey: "g7_1", semLabel: "📘 國一上學期（七上）", semOrder: 2, ch: 3 },
+    g7_linear_eq:      { semKey: "g7_1", semLabel: "📘 國一上學期（七上）", semOrder: 2, ch: 4 },
+
+    g7_systems:        { semKey: "g7_2", semLabel: "📗 國一下學期（七下）", semOrder: 3, ch: 1 },
+    g7_coord:          { semKey: "g7_2", semLabel: "📗 國一下學期（七下）", semOrder: 3, ch: 2 },
+    g7_proportion:     { semKey: "g7_2", semLabel: "📗 國一下學期（七下）", semOrder: 3, ch: 3 },
+    g7_inequality:     { semKey: "g7_2", semLabel: "📗 國一下學期（七下）", semOrder: 3, ch: 4 },
+
+    g8_poly:           { semKey: "g8_1", semLabel: "📙 國二上學期（八上）", semOrder: 4, ch: 1 },
+    g8_pythagorean:    { semKey: "g8_1", semLabel: "📙 國二上學期（八上）", semOrder: 4, ch: 2 },
+    g8_factoring:      { semKey: "g8_1", semLabel: "📙 國二上學期（八上）", semOrder: 4, ch: 3 },
+    g8_quadratic_eq:   { semKey: "g8_1", semLabel: "📙 國二上學期（八上）", semOrder: 4, ch: 4 },
+
+    g8_sequence:       { semKey: "g8_2", semLabel: "📒 國二下學期（八下）", semOrder: 5, ch: 1 },
+    g8_compass:        { semKey: "g8_2", semLabel: "📒 國二下學期（八下）", semOrder: 5, ch: 2 },
+    g8_geometry:       { semKey: "g8_2", semLabel: "📒 國二下學期（八下）", semOrder: 5, ch: 3 },
+    g8_quadrilateral:  { semKey: "g8_2", semLabel: "📒 國二下學期（八下）", semOrder: 5, ch: 4 },
+
+    g9_similar:        { semKey: "g9_1", semLabel: "📕 國三上學期（九上）", semOrder: 6, ch: 1 },
+    g9_circle:         { semKey: "g9_1", semLabel: "📕 國三上學期（九上）", semOrder: 6, ch: 2 },
+    g9_centers:        { semKey: "g9_1", semLabel: "📕 國三上學期（九上）", semOrder: 6, ch: 3 },
+
+    g9_quadratic:      { semKey: "g9_2", semLabel: "🏆 國三下學期（九下會考）", semOrder: 7, ch: 1 },
+    g9_prob_stat:      { semKey: "g9_2", semLabel: "🏆 國三下學期（九下會考）", semOrder: 7, ch: 2 },
+    g9_solid:          { semKey: "g9_2", semLabel: "🏆 國三下學期（九下會考）", semOrder: 7, ch: 3 },
+
+    // 🔤 英文（18 章）
+    eng_elem_be:        { semKey: "elem_0", semLabel: "🌱 國小基礎銜接", semOrder: 1, ch: 1 },
+    eng_elem_noun:      { semKey: "elem_0", semLabel: "🌱 國小基礎銜接", semOrder: 1, ch: 2 },
+
+    eng_g7_pres_simple: { semKey: "g7_1", semLabel: "📘 國一上學期（七上）", semOrder: 2, ch: 1 },
+    eng_g7_pres_prog:   { semKey: "g7_1", semLabel: "📘 國一上學期（七上）", semOrder: 2, ch: 2 },
+    eng_g7_prep:        { semKey: "g7_1", semLabel: "📘 國一上學期（七上）", semOrder: 2, ch: 3 },
+
+    eng_g7_quant:       { semKey: "g7_2", semLabel: "📗 國一下學期（七下）", semOrder: 3, ch: 1 },
+    eng_g7_cost:        { semKey: "g7_2", semLabel: "📗 國一下學期（七下）", semOrder: 3, ch: 2 },
+
+    eng_g8_past:        { semKey: "g8_1", semLabel: "📙 國二上學期（八上）", semOrder: 4, ch: 1 },
+    eng_g8_future:      { semKey: "g8_1", semLabel: "📙 國二上學期（八上）", semOrder: 4, ch: 2 },
+    eng_g8_dative:      { semKey: "g8_1", semLabel: "📙 國二上學期（八上）", semOrder: 4, ch: 3 },
+
+    eng_g8_inf_gerund:  { semKey: "g8_2", semLabel: "📒 國二下學期（八下）", semOrder: 5, ch: 1 },
+    eng_g8_comp:        { semKey: "g8_2", semLabel: "📒 國二下學期（八下）", semOrder: 5, ch: 2 },
+    eng_g8_causative:   { semKey: "g8_2", semLabel: "📒 國二下學期（八下）", semOrder: 5, ch: 3 },
+
+    eng_g9_perfect:     { semKey: "g9_1", semLabel: "📕 國三上學期（九上）", semOrder: 6, ch: 1 },
+    eng_g9_passive:     { semKey: "g9_1", semLabel: "📕 國三上學期（九上）", semOrder: 6, ch: 2 },
+    eng_g9_tag:         { semKey: "g9_1", semLabel: "📕 國三上學期（九上）", semOrder: 6, ch: 3 },
+
+    eng_g9_relative:    { semKey: "g9_2", semLabel: "🏆 國三下學期（九下會考）", semOrder: 7, ch: 1 },
+    eng_g9_conj:        { semKey: "g9_2", semLabel: "🏆 國三下學期（九下會考）", semOrder: 7, ch: 2 },
+
+    // 🧪 理化（18 章）
+    sci_g8_1_density:   { semKey: "g8_1", semLabel: "📙 國二上學期（八上）", semOrder: 4, ch: 1 },
+    sci_g8_1_solution:  { semKey: "g8_1", semLabel: "📙 國二上學期（八上）", semOrder: 4, ch: 2 },
+    sci_g8_1_wave:      { semKey: "g8_1", semLabel: "📙 國二上學期（八上）", semOrder: 4, ch: 3 },
+    sci_g8_1_optics:    { semKey: "g8_1", semLabel: "📙 國二上學期（八上）", semOrder: 4, ch: 4 },
+    sci_g8_1_heat:      { semKey: "g8_1", semLabel: "📙 國二上學期（八上）", semOrder: 4, ch: 5 },
+    sci_g8_1_atom:      { semKey: "g8_1", semLabel: "📙 國二上學期（八上）", semOrder: 4, ch: 6 },
+
+    sci_g8_2_reaction:  { semKey: "g8_2", semLabel: "📒 國二下學期（八下）", semOrder: 5, ch: 1 },
+    sci_g8_2_redox:     { semKey: "g8_2", semLabel: "📒 國二下學期（八下）", semOrder: 5, ch: 2 },
+    sci_g8_2_acid:      { semKey: "g8_2", semLabel: "📒 國二下學期（八下）", semOrder: 5, ch: 3 },
+    sci_g8_2_rate:      { semKey: "g8_2", semLabel: "📒 國二下學期（八下）", semOrder: 5, ch: 4 },
+    sci_g8_2_organic:   { semKey: "g8_2", semLabel: "📒 國二下學期（八下）", semOrder: 5, ch: 5 },
+    sci_g8_2_force:     { semKey: "g8_2", semLabel: "📒 國二下學期（八下）", semOrder: 5, ch: 6 },
+
+    sci_g9_1_motion:    { semKey: "g9_1", semLabel: "📕 國三上學期（九上）", semOrder: 6, ch: 1 },
+    sci_g9_1_newton:    { semKey: "g9_1", semLabel: "📕 國三上學期（九上）", semOrder: 6, ch: 2 },
+    sci_g9_1_energy:    { semKey: "g9_1", semLabel: "📕 國三上學期（九上）", semOrder: 6, ch: 3 },
+    sci_g9_1_ohm:       { semKey: "g9_1", semLabel: "📕 國三上學期（九上）", semOrder: 6, ch: 4 },
+
+    sci_g9_2_power:     { semKey: "g9_2", semLabel: "🏆 國三下學期（九下會考）", semOrder: 7, ch: 1 },
+    sci_g9_2_magnet:    { semKey: "g9_2", semLabel: "🏆 國三下學期（九下會考）", semOrder: 7, ch: 2 }
+  };
+
+  function enrichUnit(u, subjectFallback) {
+    const meta = CHAPTER_CATALOG[u.id] || {
+      semKey: `${u.grade || "other"}_9`,
+      semLabel: u.semester || "其他章節",
+      semOrder: 99,
+      ch: 99
+    };
+    return {
+      ...u,
+      subject: u.subject || subjectFallback,
+      semKey: meta.semKey,
+      semLabel: meta.semLabel,
+      semOrder: meta.semOrder,
+      chapterNum: meta.ch,
+      chapterLabel: meta.ch < 99 ? `第 ${meta.ch} 章` : "進階單元"
+    };
+  }
+
   function allUnits() {
-    const math = (window.MATHQUEST_CURRICULUM || []).map((u) => ({ ...u, subject: "math" }));
-    const eng = window.ENGLISH_CURRICULUM || [];
-    const sci = window.SCIENCE_CURRICULUM || [];
-    return [...math, ...eng, ...sci];
+    const math = (window.MATHQUEST_CURRICULUM || []).map((u) => enrichUnit(u, "math"));
+    const eng = (window.ENGLISH_CURRICULUM || []).map((u) => enrichUnit(u, "english"));
+    const sci = (window.SCIENCE_CURRICULUM || []).map((u) => enrichUnit(u, "science"));
+    return [...math, ...eng, ...sci].sort((a, b) => {
+      if (a.semOrder !== b.semOrder) return a.semOrder - b.semOrder;
+      return a.chapterNum - b.chapterNum;
+    });
   }
 
   function todayStr() {
@@ -329,40 +436,209 @@
       })
       .join("");
 
-    const filtered = units.filter(
-      (u) => u.subject === currentSubject && (currentGradeFilter === "all" || u.grade === currentGradeFilter)
-    );
+    const filtered = units
+      .filter((u) => u.subject === currentSubject && (currentGradeFilter === "all" || u.grade === currentGradeFilter))
+      .sort((a, b) => (a.semOrder - b.semOrder) || (a.chapterNum - b.chapterNum));
 
     const grid = document.getElementById("unitsGrid");
     if (!filtered.length) {
-      grid.innerHTML = `<div class="card" style="grid-column:1/-1;"><p style="margin:0;">此科目在此年級無獨立單元（例如理化從國二上開始正式授課），請切換其他年級檢視！</p></div>`;
+      grid.innerHTML = `<div class="card"><p style="margin:0;">此科目在此年級無獨立單元（例如理化從國二上開始正式授課），請切換其他年級檢視！</p></div>`;
       return;
     }
 
-    grid.innerHTML = filtered
-      .map((u) => {
-        const count = p.unitCorrect[u.id] || 0;
-        return `
-          <article class="unit-card" data-unit-id="${u.id}">
-            <div>
-              <div class="unit-card-top">
-                <span class="grade-pill grade-${u.grade}">${u.semester}</span>
-                <span class="unit-stars" title="已答對 ${count} 題">${getStars(count)}</span>
+    // 依「學期」分組，每組嚴格由 第 1 章 排到 最後一章
+    const groupMap = new Map();
+    filtered.forEach((u) => {
+      if (!groupMap.has(u.semKey)) {
+        groupMap.set(u.semKey, {
+          semKey: u.semKey,
+          semLabel: u.semLabel,
+          semOrder: u.semOrder,
+          grade: u.grade,
+          items: []
+        });
+      }
+      groupMap.get(u.semKey).items.push(u);
+    });
+    const groups = Array.from(groupMap.values()).sort((a, b) => a.semOrder - b.semOrder);
+
+    grid.innerHTML = groups
+      .map((grp) => {
+        const masteredCnt = grp.items.filter((u) => (p.unitCorrect[u.id] || 0) >= 3).length;
+        const firstCh = grp.items[0].chapterLabel;
+        const lastCh = grp.items[grp.items.length - 1].chapterLabel;
+
+        const quickNavHtml = grp.items
+          .map(
+            (u) =>
+              `<button type="button" class="chapter-jump-pill" data-jump-unit="${u.id}"><strong>${u.chapterLabel}</strong> ${u.title}</button>`
+          )
+          .join("");
+
+        const cardsHtml = grp.items
+          .map((u) => {
+            const count = p.unitCorrect[u.id] || 0;
+            const previewPoints = (u.keyPoints || [])
+              .map(
+                (kp) =>
+                  `<li><span class="kp-preview-title">${kp.title}</span><code class="kp-preview-formula">${kp.formula}</code></li>`
+              )
+              .join("");
+
+            const fullSummaryHtml = `
+              <div class="chapter-summary-drawer" id="summary-${u.id}" style="display:none;">
+                <div class="summary-drawer-head">
+                  <span>📑 ${u.chapterLabel} 完整重點整理</span>
+                  <span class="summary-drawer-sub">${u.semLabel}</span>
+                </div>
+                <div class="summary-kp-grid">
+                  ${(u.keyPoints || [])
+                    .map(
+                      (kp, idx) => `
+                    <div class="summary-kp-box">
+                      <div class="summary-kp-title">重點 ${idx + 1}：${kp.title}</div>
+                      <div class="summary-kp-desc">${kp.desc}</div>
+                      <div class="summary-kp-formula">${kp.formula}</div>
+                    </div>
+                  `
+                    )
+                    .join("")}
+                </div>
+                <div class="summary-bottom-two">
+                  <div class="summary-trap-box">
+                    <strong>⚠️ 必考避坑提醒</strong>
+                    <ul>${(u.traps || []).map((t) => `<li>${t}</li>`).join("")}</ul>
+                  </div>
+                  <div class="summary-mnemonic-box">
+                    <strong>🧠 學霸記憶口訣</strong>
+                    <p>${u.mnemonic || ""}</p>
+                    ${
+                      u.example
+                        ? `<div class="summary-ex-mini"><strong>💡 代表例題：</strong>${u.example.question}</div>`
+                        : ""
+                    }
+                  </div>
+                </div>
               </div>
-              <h3>${u.title}</h3>
-              <p>${u.tagline}</p>
+            `;
+
+            return `
+              <article class="unit-card chapter-card" id="card-${u.id}" data-unit-id="${u.id}">
+                <div class="unit-card-top">
+                  <div class="chapter-badges-left">
+                    <span class="chapter-num-badge grade-${u.grade}">${u.chapterLabel}</span>
+                    <span class="grade-pill grade-${u.grade}">${u.semLabel.replace(/^[^\u4e00-\u9fa5]+/, "")}</span>
+                  </div>
+                  <span class="unit-stars" title="已答對 ${count} 題">${getStars(count)}</span>
+                </div>
+
+                <h3 class="chapter-card-title">${u.title}</h3>
+                <p class="chapter-card-tagline">${u.tagline}</p>
+
+                <div class="chapter-kp-preview">
+                  <div class="kp-preview-label">📌 本章核心重點整理（共 ${(u.keyPoints || []).length} 大考點）</div>
+                  <ul class="kp-preview-list">${previewPoints}</ul>
+                </div>
+
+                ${fullSummaryHtml}
+
+                <div class="chapter-card-actions">
+                  <button type="button" class="btn btn-summary-toggle" data-toggle-summary="${u.id}">📖 展開重點整理</button>
+                  <button type="button" class="btn btn-primary btn-sm" data-open-study="${u.id}">📘 完整教學</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-open-practice="${u.id}">🎮 馬上刷題</button>
+                  ${u.labId ? `<button type="button" class="btn btn-lab-mini" data-open-lab="${u.labId}">🔬 實驗室</button>` : ""}
+                  <span class="chapter-progress-tag">已答對 ${count} 題</span>
+                </div>
+              </article>
+            `;
+          })
+          .join("");
+
+        return `
+          <section class="semester-section" data-sem-key="${grp.semKey}">
+            <div class="semester-header">
+              <div class="semester-header-left">
+                <h2 class="semester-title">${grp.semLabel}</h2>
+                <span class="semester-range-badge">${firstCh} ～ ${lastCh}（共 ${grp.items.length} 章）</span>
+                <span class="semester-progress-pill">已精熟 ${masteredCnt} / ${grp.items.length} 章</span>
+              </div>
+              <button type="button" class="btn btn-expand-sem" data-expand-sem="${grp.semKey}" data-expanded="0">📂 展開本學期全部重點整理</button>
             </div>
-            <div class="unit-card-footer">
-              <span>已答對 ${count} 題</span>
-              ${u.labId ? `<span class="lab-chip">🔬 含互動實驗室</span>` : `<span>📖 重點＋無限題庫</span>`}
-            </div>
-          </article>
+            <div class="chapter-jump-bar">${quickNavHtml}</div>
+            <div class="chapter-cards-grid">${cardsHtml}</div>
+          </section>
         `;
       })
       .join("");
 
-    grid.querySelectorAll(".unit-card").forEach((card) => {
-      card.addEventListener("click", () => openUnit(card.dataset.unitId, "study"));
+    // 綁定：章節快速跳轉列
+    grid.querySelectorAll("[data-jump-unit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const card = document.getElementById(`card-${btn.dataset.jumpUnit}`);
+        if (card) {
+          card.scrollIntoView({ behavior: "smooth", block: "center" });
+          card.classList.add("chapter-highlight");
+          setTimeout(() => card.classList.remove("chapter-highlight"), 1400);
+        }
+      });
+    });
+
+    // 綁定：單章展開／收合重點整理
+    grid.querySelectorAll("[data-toggle-summary]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const uid = btn.dataset.toggleSummary;
+        const drawer = document.getElementById(`summary-${uid}`);
+        if (!drawer) return;
+        const isOpen = drawer.style.display !== "none";
+        drawer.style.display = isOpen ? "none" : "block";
+        btn.textContent = isOpen ? "📖 展開重點整理" : "🔼 收合重點整理";
+        btn.classList.toggle("active", !isOpen);
+      });
+    });
+
+    // 綁定：整學期一鍵展開／收合所有重點整理
+    grid.querySelectorAll("[data-expand-sem]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const semSection = btn.closest(".semester-section");
+        const nextExpand = btn.dataset.expanded !== "1";
+        btn.dataset.expanded = nextExpand ? "1" : "0";
+        btn.textContent = nextExpand ? "🔼 收合本學期全部重點整理" : "📂 展開本學期全部重點整理";
+        semSection.querySelectorAll(".chapter-summary-drawer").forEach((d) => {
+          d.style.display = nextExpand ? "block" : "none";
+        });
+        semSection.querySelectorAll("[data-toggle-summary]").forEach((b) => {
+          b.textContent = nextExpand ? "🔼 收合重點整理" : "📖 展開重點整理";
+          b.classList.toggle("active", nextExpand);
+        });
+      });
+    });
+
+    // 綁定：進入完整教學／馬上刷題／實驗室
+    grid.querySelectorAll("[data-open-study]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openUnit(btn.dataset.openStudy, "study");
+      });
+    });
+    grid.querySelectorAll("[data-open-practice]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openUnit(btn.dataset.openPractice, "practice");
+      });
+    });
+    grid.querySelectorAll("[data-open-lab]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openLab(btn.dataset.openLab);
+      });
+    });
+    grid.querySelectorAll(".chapter-card-title").forEach((h3) => {
+      h3.style.cursor = "pointer";
+      h3.addEventListener("click", () => {
+        const card = h3.closest(".chapter-card");
+        if (card) openUnit(card.dataset.unitId, "study");
+      });
     });
   }
 
@@ -373,10 +649,62 @@
     quizSessionCorrect = 0;
     quizSessionTotal = 0;
 
-    document.getElementById("unitBreadcrumb").textContent = `${currentUnit.semester} ▸ ${currentUnit.title}`;
-    document.getElementById("studyTags").innerHTML = `<span class="grade-pill grade-${currentUnit.grade}">${currentUnit.semester}</span>`;
-    document.getElementById("studyTitle").textContent = currentUnit.title;
+    document.getElementById("unitBreadcrumb").textContent = `${currentUnit.semLabel} ▸ ${currentUnit.chapterLabel}｜${currentUnit.title}`;
+    document.getElementById("studyTags").innerHTML = `
+      <span class="chapter-num-badge grade-${currentUnit.grade}">${currentUnit.chapterLabel}</span>
+      <span class="grade-pill grade-${currentUnit.grade}">${currentUnit.semLabel}</span>
+    `;
+    document.getElementById("studyTitle").textContent = `${currentUnit.chapterLabel}：${currentUnit.title}`;
     document.getElementById("studyTagline").textContent = currentUnit.tagline;
+
+    // 考前速讀重點整理（一頁總覽）
+    const quickSheetEl = document.getElementById("studyQuickSheet");
+    if (quickSheetEl) {
+      quickSheetEl.innerHTML = `
+        <div class="quick-sheet-block">
+          <div class="quick-sheet-head">📐 必背公式與考點清單</div>
+          <ul class="quick-sheet-list">
+            ${(currentUnit.keyPoints || [])
+              .map((kp, idx) => `<li><strong>${idx + 1}. ${kp.title}：</strong><code>${kp.formula}</code></li>`)
+              .join("")}
+          </ul>
+        </div>
+        <div class="quick-sheet-block">
+          <div class="quick-sheet-head">🧠 秒殺記憶口訣</div>
+          <div class="quick-sheet-mnemonic">${currentUnit.mnemonic || ""}</div>
+          <div class="quick-sheet-head" style="margin-top:10px;">⚠️ 考前最後檢查</div>
+          <ul class="quick-sheet-list">
+            ${(currentUnit.traps || []).map((t) => `<li>${t}</li>`).join("")}
+          </ul>
+        </div>
+      `;
+    }
+
+    // 同科上一章／下一章導覽
+    const sameSubjectUnits = allUnits().filter((u) => u.subject === currentUnit.subject);
+    const curIdx = sameSubjectUnits.findIndex((u) => u.id === currentUnit.id);
+    const prevBtn = document.getElementById("prevChapterBtn");
+    const nextBtn = document.getElementById("nextChapterBtn");
+    if (prevBtn) {
+      if (curIdx > 0) {
+        const prevU = sameSubjectUnits[curIdx - 1];
+        prevBtn.style.display = "inline-flex";
+        prevBtn.textContent = `← ${prevU.chapterLabel} ${prevU.title}`;
+        prevBtn.onclick = () => openUnit(prevU.id, "study");
+      } else {
+        prevBtn.style.display = "none";
+      }
+    }
+    if (nextBtn) {
+      if (curIdx >= 0 && curIdx < sameSubjectUnits.length - 1) {
+        const nextU = sameSubjectUnits[curIdx + 1];
+        nextBtn.style.display = "inline-flex";
+        nextBtn.textContent = `${nextU.chapterLabel} ${nextU.title} →`;
+        nextBtn.onclick = () => openUnit(nextU.id, "study");
+      } else {
+        nextBtn.style.display = "none";
+      }
+    }
 
     const labBtn = document.getElementById("openLinkedLabBtn");
     if (currentUnit.labId) {

@@ -134,7 +134,7 @@
         <button class="grade-tab" data-grade="g9">🔴 國三（九年級會考）</button>
       </div>
 
-      <div class="units-grid" id="unitsGrid"></div>
+      <div class="chapters-directory" id="unitsGrid"></div>
     </section>
 
     <!-- ==================== 視圖 2：單元學習與刷題闖關 ==================== -->
@@ -158,6 +158,11 @@
               <button class="btn btn-primary" id="startPracticeFromStudy">🎮 看懂了！馬上闖關練功 (+XP)</button>
               <button class="btn btn-secondary" id="openLinkedLabBtn" style="display:none;">🔬 開啟本單元互動實驗室</button>
             </div>
+          </div>
+
+          <div class="card summary-sheet-card">
+            <h3>📑 本章考前速讀重點整理（一頁總覽）</h3>
+            <div id="studyQuickSheet" class="quick-sheet-grid"></div>
           </div>
 
           <div class="card">
@@ -186,6 +191,14 @@
             <h3>⭐ 本單元熟練度</h3>
             <div class="mastery-stars" id="unitMasteryStars">☆☆☆</div>
             <p id="unitMasteryText" class="muted-text"></p>
+          </div>
+
+          <div class="card chapter-nav-card">
+            <h3>🧭 同科章節快速切換</h3>
+            <div class="chapter-nav-btns">
+              <button class="btn btn-ghost btn-sm" id="prevChapterBtn" style="display:none;">← 上一章</button>
+              <button class="btn btn-primary btn-sm" id="nextChapterBtn" style="display:none;">下一章 →</button>
+            </div>
           </div>
         </aside>
       </div>
