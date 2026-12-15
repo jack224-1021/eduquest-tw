@@ -514,10 +514,16 @@
                     <p>${u.mnemonic || ""}</p>
                     ${
                       u.example
-                        ? `<div class="summary-ex-mini"><strong>💡 代表例題：</strong>${u.example.question}</div>`
+                        ? `<div class="summary-ex-mini">
+                            <strong>💡 經典例題：</strong>${u.example.question}
+                            <div class="summary-ex-steps">${(u.example.steps || []).map((s) => `<div>• ${s}</div>`).join("")}</div>
+                          </div>`
                         : ""
                     }
                   </div>
+                </div>
+                <div class="summary-drawer-takeaway">
+                  <strong>🎯 本章核心重點總結：</strong>${u.tagline} ── 必背 ${(u.keyPoints || []).map((kp) => `「${kp.title}」`).join("、")}。
                 </div>
               </div>
             `;
@@ -643,6 +649,128 @@
   }
 
   // ==================== 視圖 2：單元學習與闖關 ====================
+  // 產出不重複的實戰例題與完整解法（供各章重點整理使用）
+  function buildWorkedExamples(unitId, count = 2) {
+    const picked = [];
+    const seen = new Set();
+    if (!window.QuestionEngine || typeof window.QuestionEngine.generate !== "function") return picked;
+    for (let tries = 0; tries < 18 && picked.length < count; tries++) {
+      try {
+        const q = window.QuestionEngine.generate(unitId);
+        if (!q || !q.prompt || seen.has(q.prompt)) continue;
+        seen.add(q.prompt);
+        const ans = Array.isArray(q.options) && typeof q.answerIndex === "number" ? q.options[q.answerIndex] : "";
+        picked.push({
+          prompt: q.prompt,
+          answer: ans,
+          hint: q.hint || "",
+          explanation: q.explanation || ""
+        });
+      } catch (_) {
+        break;
+      }
+    }
+    return picked;
+  }
+
+  function renderStudyQuickSheet(unit) {
+    const quickSheetEl = document.getElementById("studyQuickSheet");
+    if (!quickSheetEl || !unit) return;
+
+    const kps = unit.keyPoints || [];
+    const traps = unit.traps || [];
+    const ex = unit.example || null;
+    const extraExamples = buildWorkedExamples(unit.id, 2);
+
+    const conceptsHtml = kps
+      .map(
+        (kp, idx) => `
+        <div class="qs-concept-row">
+          <div class="qs-concept-title">重點 ${idx + 1}：${kp.title}</div>
+          <div class="qs-concept-desc">${kp.desc}</div>
+          <div class="qs-concept-formula">公式／規則：<code>${kp.formula}</code></div>
+        </div>
+      `
+      )
+      .join("");
+
+    const classicExHtml = ex
+      ? `
+        <div class="qs-example-card classic">
+          <div class="qs-ex-badge">📘 經典必考例題 1（課本標準解法）</div>
+          <div class="qs-ex-q"><strong>題目：</strong>${ex.question}</div>
+          <div class="qs-ex-steps">
+            ${(ex.steps || []).map((s, i) => `<div class="qs-ex-step"><span class="step-dot">${i + 1}</span><span>${s}</span></div>`).join("")}
+          </div>
+        </div>
+      `
+      : "";
+
+    const extraExHtml = extraExamples
+      .map(
+        (q, i) => `
+        <div class="qs-example-card">
+          <div class="qs-ex-badge">⚡ 實戰演練例題 ${i + 2}（附完整破題解法）</div>
+          <div class="qs-ex-q"><strong>題目：</strong>${q.prompt}</div>
+          ${q.hint ? `<div class="qs-ex-hint"><strong>💡 破題思路：</strong>${q.hint}</div>` : ""}
+          <div class="qs-ex-ans"><strong>✅ 標準答案：</strong><span>${q.answer}</span></div>
+          <div class="qs-ex-sol"><strong>📝 詳細解法：</strong>${String(q.explanation).replace(/\n/g, "<br/>")}</div>
+        </div>
+      `
+      )
+      .join("");
+
+    const keyChecklistHtml = kps
+      .map((kp) => `<li><strong>${kp.title}</strong> ➔ <code>${kp.formula}</code></li>`)
+      .join("");
+
+    quickSheetEl.innerHTML = `
+      <!-- 1. 核心觀念與公式詳解 -->
+      <div class="qs-section">
+        <div class="qs-section-title">① 本章核心觀念與必背公式詳解</div>
+        <div class="qs-concepts-list">${conceptsHtml}</div>
+      </div>
+
+      <!-- 2. 經典例題與完整逐步解法 -->
+      <div class="qs-section">
+        <div class="qs-section-title">② 必考例題與完整解法（一步步看懂怎麼算／怎麼答）</div>
+        <div class="qs-examples-list">
+          ${classicExHtml}
+          ${extraExHtml}
+        </div>
+      </div>
+
+      <!-- 3. 避坑提醒與記憶口訣 -->
+      <div class="qs-section qs-two-col">
+        <div class="qs-mini-box trap">
+          <div class="qs-mini-head">③ 必考避坑提醒（最容易扣分的地方）</div>
+          <ul>${traps.map((t) => `<li>${t}</li>`).join("")}</ul>
+        </div>
+        <div class="qs-mini-box tip">
+          <div class="qs-mini-head">🧠 學霸秒殺口訣</div>
+          <div class="quick-sheet-mnemonic">${unit.mnemonic || ""}</div>
+        </div>
+      </div>
+
+      <!-- 4. 本章最終重點整理（知道該章節的重點是什麼） -->
+      <div class="qs-final-summary">
+        <div class="qs-final-head">🎯 本章最終重點整理：讀完「${unit.chapterLabel}｜${unit.title}」一定要知道的核心重點！</div>
+        <div class="qs-final-goal">
+          <strong>📌 這一章到底在學什麼？</strong>
+          <p>${unit.tagline}</p>
+        </div>
+        <div class="qs-final-checklist">
+          <strong>🔑 考前必背 ${kps.length} 大重點總結（全部看懂就穩拿分）：</strong>
+          <ul>${keyChecklistHtml}</ul>
+        </div>
+        <div class="qs-final-strategy">
+          <strong>🏆 考場解題總策略：</strong>
+          先套用口訣「<em>${unit.mnemonic || ""}</em>」快速判斷題型，再依序檢查是否有踩到「${traps[0] || "計算與正負號錯誤"}」，最後驗算單位或代回檢查！
+        </div>
+      </div>
+    `;
+  }
+
   function openUnit(unitId, mode = "study") {
     currentUnit = allUnits().find((u) => u.id === unitId);
     if (!currentUnit) return;
@@ -657,27 +785,11 @@
     document.getElementById("studyTitle").textContent = `${currentUnit.chapterLabel}：${currentUnit.title}`;
     document.getElementById("studyTagline").textContent = currentUnit.tagline;
 
-    // 考前速讀重點整理（一頁總覽）
-    const quickSheetEl = document.getElementById("studyQuickSheet");
-    if (quickSheetEl) {
-      quickSheetEl.innerHTML = `
-        <div class="quick-sheet-block">
-          <div class="quick-sheet-head">📐 必背公式與考點清單</div>
-          <ul class="quick-sheet-list">
-            ${(currentUnit.keyPoints || [])
-              .map((kp, idx) => `<li><strong>${idx + 1}. ${kp.title}：</strong><code>${kp.formula}</code></li>`)
-              .join("")}
-          </ul>
-        </div>
-        <div class="quick-sheet-block">
-          <div class="quick-sheet-head">🧠 秒殺記憶口訣</div>
-          <div class="quick-sheet-mnemonic">${currentUnit.mnemonic || ""}</div>
-          <div class="quick-sheet-head" style="margin-top:10px;">⚠️ 考前最後檢查</div>
-          <ul class="quick-sheet-list">
-            ${(currentUnit.traps || []).map((t) => `<li>${t}</li>`).join("")}
-          </ul>
-        </div>
-      `;
+    // 考前速讀重點整理（含詳細觀念、3題例題與解法、最終本章重點總結）
+    renderStudyQuickSheet(currentUnit);
+    const refreshBtn = document.getElementById("refreshSheetExamplesBtn");
+    if (refreshBtn) {
+      refreshBtn.onclick = () => renderStudyQuickSheet(currentUnit);
     }
 
     // 同科上一章／下一章導覽

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>星際學霸冒險 EduQuest TW｜數學・英文・理化 國小～國三會考互動基地</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261215b" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -161,8 +161,11 @@
           </div>
 
           <div class="card summary-sheet-card">
-            <h3>📑 本章考前速讀重點整理（一頁總覽）</h3>
-            <div id="studyQuickSheet" class="quick-sheet-grid"></div>
+            <div class="summary-sheet-topbar">
+              <h3>📑 本章考前速讀重點整理（一頁完整總覽）</h3>
+              <button type="button" class="btn btn-sm btn-refresh-examples" id="refreshSheetExamplesBtn">🔄 換一組實戰例題與解法</button>
+            </div>
+            <div id="studyQuickSheet" class="quick-sheet-full"></div>
           </div>
 
           <div class="card">
@@ -516,16 +519,16 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="data/curriculum.js"></script>
-  <script src="data/englishCurriculum.js"></script>
-  <script src="data/scienceCurriculum.js"></script>
-  <script src="data/syllabusExpansion.js"></script>
-  <script src="data/examBank.js"></script>
-  <script src="data/capRealExams.js"></script>
-  <script src="js/questionEngine.js"></script>
-  <script src="js/multiQuestionEngine.js"></script>
-  <script src="js/expansionQuestionEngine.js"></script>
-  <script src="js/labs.js"></script>
-  <script src="js/app.js"></script>
+  <script src="data/curriculum.js?v=20261215b"></script>
+  <script src="data/englishCurriculum.js?v=20261215b"></script>
+  <script src="data/scienceCurriculum.js?v=20261215b"></script>
+  <script src="data/syllabusExpansion.js?v=20261215b"></script>
+  <script src="data/examBank.js?v=20261215b"></script>
+  <script src="data/capRealExams.js?v=20261215b"></script>
+  <script src="js/questionEngine.js?v=20261215b"></script>
+  <script src="js/multiQuestionEngine.js?v=20261215b"></script>
+  <script src="js/expansionQuestionEngine.js?v=20261215b"></script>
+  <script src="js/labs.js?v=20261215b"></script>
+  <script src="js/app.js?v=20261215b"></script>
 </body>
 </html>
