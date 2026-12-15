@@ -266,6 +266,9 @@
         };
         p.bossRecords = p.bossRecords || {};
         p.solvedExams = p.solvedExams || [];
+        if (p.email || (p.name && p.name !== "訪客玩家")) {
+          p.isCustomized = true;
+        }
       });
       return parsed;
     } catch {
@@ -360,7 +363,7 @@
     const loggedBar = document.getElementById("homeLoggedInBar");
     if (!formWrap || !loggedBar) return;
 
-    const isLogged = Boolean(p.isCustomized);
+    const isLogged = Boolean(p.isCustomized || p.email || (p.name && p.name !== "訪客玩家"));
     formWrap.style.display = isLogged ? "none" : "block";
     loggedBar.style.display = isLogged ? "flex" : "none";
 
@@ -386,18 +389,21 @@
     document.getElementById("hudXpFill").style.width = `${info.pct}%`;
     document.getElementById("mistakeCountBadge").textContent = p.mistakes.length;
 
-    const count = Object.keys(store.profiles).length;
     const tagEl = document.getElementById("hudLoginTag");
-    if (p.isCustomized) {
-      document.getElementById("hudAvatar").textContent = p.avatar;
+    const pillBtn = document.getElementById("accountPillBtn");
+    const isLogged = Boolean(p.isCustomized || p.email || (p.name && p.name !== "訪客玩家"));
+    if (isLogged) {
+      document.getElementById("hudAvatar").textContent = p.avatar || "🧑‍🚀";
       document.getElementById("hudUserName").textContent = p.name;
-      document.getElementById("hudUserEmail").textContent = p.email || "已登入（個人帳號）";
-      if (tagEl) tagEl.textContent = "我的帳號";
+      document.getElementById("hudUserEmail").textContent = p.email || "已登入";
+      if (tagEl) tagEl.textContent = "已登入";
+      if (pillBtn) pillBtn.classList.remove("account-pill-highlight");
     } else {
       document.getElementById("hudAvatar").textContent = "🔐";
       document.getElementById("hudUserName").textContent = "登入區";
       document.getElementById("hudUserEmail").textContent = "點此登入帳號／設暱稱";
       if (tagEl) tagEl.textContent = "登入";
+      if (pillBtn) pillBtn.classList.add("account-pill-highlight");
     }
     renderHomeLoginZone();
   }
@@ -1903,7 +1909,7 @@
     p.isCustomized = true;
     saveStore();
     showToast(`✅ 已更新為 ${p.avatar} ${p.name}！`);
-    openAccountModal();
+    document.getElementById("accountModal").style.display = "none";
     renderMap();
     renderProfile();
   });
@@ -1915,7 +1921,7 @@
     if (loginOrCreatePlayer(email, name, selectedNewAvatar, false)) {
       document.getElementById("newPlayerName").value = "";
       document.getElementById("newPlayerEmail").value = "";
-      openAccountModal();
+      document.getElementById("accountModal").style.display = "none";
     }
   });
 
