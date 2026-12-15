@@ -1,0 +1,1493 @@
+/**
+ * 星際學霸冒險 EduQuest TW（三科完整競賽版 v3）
+ * - 三科全課本 51 單元（數學 20 ＋ 英文 14 ＋ 理化 17）
+ * - 通用登入區（可檢視所有已登入成員、開放同學用 Gmail 加入參戰、支援 Google OAuth）
+ * - 每週自動更新「全站大神榜」（每週一重置本週賽季積分，保留歷史總分）
+ * - 後台詳細學習分析一鍵寄送至管理者 Gmail (vanns123@gmail.com)
+ */
+(function () {
+  const STORAGE_KEY = "eduquest_tw_v3_store";
+  const GOOGLE_CLIENT_STORAGE = "eduquest_google_client_id";
+  const ADMIN_EMAIL = "vanns123@gmail.com";
+
+  const RANKS = [
+    "學霸新手", "星際見習生", "數理飛行員", "文法獵人", "實驗偵察兵",
+    "幾何築夢師", "多項式騎士", "電路指揮官", "會考準戰神", "銀河全能大神"
+  ];
+
+  // 同齡陪跑挑戰者（本週三科綜合競賽最高分 0~100 分制，不累加）
+  const WEEKLY_RIVALS = [
+    { id: "npc_1", name: "星際小智 (挑戰者)", avatar: "🤖", email: "系統陪跑學霸", weeklyBestScore: 85, weeklyAttempts: [{ score: 85 }], xp: 520, onlineSeconds: 2400, totalCorrect: 28, totalAttempted: 32, isNpc: true },
+    { id: "npc_2", name: "理化達人阿明 (挑戰者)", avatar: "🦊", email: "系統陪跑學霸", weeklyBestScore: 75, weeklyAttempts: [{ score: 75 }], xp: 340, onlineSeconds: 1620, totalCorrect: 19, totalAttempted: 23, isNpc: true },
+    { id: "npc_3", name: "英文快手小宇 (挑戰者)", avatar: "🦁", email: "系統陪跑學霸", weeklyBestScore: 65, weeklyAttempts: [{ score: 65 }], xp: 210, onlineSeconds: 1080, totalCorrect: 12, totalAttempted: 15, isNpc: true }
+  ];
+
+  function allUnits() {
+    const math = (window.MATHQUEST_CURRICULUM || []).map((u) => ({ ...u, subject: "math" }));
+    const eng = window.ENGLISH_CURRICULUM || [];
+    const sci = window.SCIENCE_CURRICULUM || [];
+    return [...math, ...eng, ...sci];
+  }
+
+  function todayStr() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  // 取得 ISO 週次字串（每週一自動換新週次！）
+  function getWeekKey(date = new Date()) {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+    return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+  }
+
+  const AVATAR_CHOICES = ["🧑‍🚀", "🦊", "🦁", "🐱", "🐶", "🦄", "🐉", "🤖", "🐼", "🦉"];
+  let selectedHomeAvatar = "🧑‍🚀";
+  let selectedEditAvatar = "🧑‍🚀";
+  let selectedNewAvatar = "🦊";
+
+  function createProfile(id, name, avatar, email = "", isCustomized = false) {
+    return {
+      id,
+      name,
+      avatar,
+      email,
+      isCustomized,
+      xp: 0,
+      weeklyBestScore: 0,
+      weeklyAttempts: [],
+      weekKey: getWeekKey(),
+      totalCorrect: 0,
+      totalAttempted: 0,
+      subjectStats: {
+        math: { correct: 0, attempted: 0 },
+        english: { correct: 0, attempted: 0 },
+        science: { correct: 0, attempted: 0 }
+      },
+      combo: 0,
+      maxCombo: 0,
+      streak: 1,
+      lastVisitDate: todayStr(),
+      onlineSeconds: 0,
+      todaySeconds: 0,
+      unitCorrect: {},
+      visitedLabs: [],
+      mistakes: [],
+      mistakesFixed: 0,
+      bossBestScore: 0,
+      bossRecords: {},
+      solvedExams: [],
+      badges: []
+    };
+  }
+
+  function defaultStore() {
+    return {
+      activeId: "player_1",
+      profiles: {
+        player_1: createProfile("player_1", "訪客玩家", "🧑‍🚀", "", false)
+      }
+    };
+  }
+
+  let store = loadStore();
+  let currentSubject = "math";
+  let currentGradeFilter = "all";
+  let currentExamSub = "all";
+  let currentUnit = null;
+  let currentQuestion = null;
+  let quizSessionCorrect = 0;
+  let quizSessionTotal = 0;
+  let bossTimerId = null;
+  let bossState = null;
+
+  function loadStore() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultStore();
+      const parsed = JSON.parse(raw);
+      if (!parsed.profiles || !Object.keys(parsed.profiles).length) return defaultStore();
+      const today = todayStr();
+      const wk = getWeekKey();
+      Object.values(parsed.profiles).forEach((p) => {
+        if (p.lastVisitDate !== today) {
+          const diffDays = Math.round((new Date(today) - new Date(p.lastVisitDate)) / 86400000);
+          p.streak = diffDays === 1 ? (p.streak || 1) + 1 : 1;
+          p.todaySeconds = 0;
+          p.lastVisitDate = today;
+        }
+        if (p.weekKey !== wk) {
+          p.weeklyBestScore = 0;
+          p.weeklyAttempts = [];
+          p.weekKey = wk;
+        }
+        if (typeof p.weeklyBestScore !== "number") p.weeklyBestScore = 0;
+        if (!Array.isArray(p.weeklyAttempts)) p.weeklyAttempts = [];
+        p.subjectStats = p.subjectStats || {
+          math: { correct: 0, attempted: 0 },
+          english: { correct: 0, attempted: 0 },
+          science: { correct: 0, attempted: 0 }
+        };
+        p.bossRecords = p.bossRecords || {};
+        p.solvedExams = p.solvedExams || [];
+      });
+      return parsed;
+    } catch {
+      return defaultStore();
+    }
+  }
+
+  function activeProfile() {
+    return store.profiles[store.activeId] || Object.values(store.profiles)[0];
+  }
+
+  function saveStore() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    renderHUD();
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  function formatDuration(sec) {
+    const mins = Math.floor((sec || 0) / 60);
+    if (mins < 60) return `${mins}分`;
+    return `${Math.floor(mins / 60)}時${mins % 60}分`;
+  }
+
+  function getLevelInfo(xp) {
+    const level = Math.min(10, Math.floor(xp / 100) + 1);
+    return { level, rank: `LV.${level} ${RANKS[level - 1]}`, pct: level >= 10 ? 100 : xp % 100 };
+  }
+
+  function checkBadges(p) {
+    const units = allUnits();
+    const gradeCorrect = (g) =>
+      units.filter((u) => u.grade === g).reduce((acc, u) => acc + (p.unitCorrect[u.id] || 0), 0);
+    const rules = [
+      ["first_win", p.totalCorrect >= 1],
+      ["combo_5", p.maxCombo >= 5],
+      ["combo_10", p.maxCombo >= 10],
+      ["elem_clear", gradeCorrect("elem") >= 12],
+      ["g7_explorer", gradeCorrect("g7") >= 15],
+      ["g8_knight", gradeCorrect("g8") >= 15],
+      ["g9_master", gradeCorrect("g9") >= 15],
+      ["lab_scientist", p.visitedLabs.length >= 3],
+      ["boss_slayer", p.bossBestScore >= 100],
+      ["mistake_fixer", p.mistakesFixed >= 3]
+    ];
+    for (const [id, ok] of rules) {
+      if (ok && !p.badges.includes(id)) {
+        p.badges.push(id);
+        const b = window.MATHQUEST_BADGES.find((x) => x.id === id);
+        if (b) showToast(`🏆 ${p.name} 解鎖勳章：${b.icon} ${b.name}！`);
+      }
+    }
+  }
+
+  // 個人升級 XP（僅供升級頭銜與勳章，不計入每週大神榜！）
+  function awardXP(amount) {
+    const p = activeProfile();
+    const wk = getWeekKey();
+    if (p.weekKey !== wk) {
+      p.weeklyBestScore = 0;
+      p.weeklyAttempts = [];
+      p.weekKey = wk;
+    }
+    p.xp += amount;
+    checkBadges(p);
+    saveStore();
+  }
+
+  function renderAvatarPicker(containerId, selectedVal, onPick) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    el.innerHTML = AVATAR_CHOICES.map(
+      (av) => `<button type="button" class="avatar-chip ${av === selectedVal ? "selected" : ""}" data-av="${av}">${av}</button>`
+    ).join("");
+    el.querySelectorAll(".avatar-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        onPick(btn.dataset.av);
+        renderAvatarPicker(containerId, btn.dataset.av, onPick);
+      });
+    });
+  }
+
+  function renderHomeLoginZone() {
+    const p = activeProfile();
+    const formWrap = document.getElementById("homeLoginFormWrap");
+    const loggedBar = document.getElementById("homeLoggedInBar");
+    if (!formWrap || !loggedBar) return;
+
+    const isLogged = Boolean(p.isCustomized);
+    formWrap.style.display = isLogged ? "none" : "block";
+    loggedBar.style.display = isLogged ? "flex" : "none";
+
+    if (!isLogged) {
+      renderAvatarPicker("homeAvatarPicker", selectedHomeAvatar, (av) => {
+        selectedHomeAvatar = av;
+      });
+    } else {
+      const count = Object.keys(store.profiles).length;
+      document.getElementById("homeLoggedAvatar").textContent = p.avatar;
+      document.getElementById("homeLoggedName").textContent = p.name;
+      document.getElementById("homeLoggedAccount").textContent = p.email || "本機快速帳號";
+      document.getElementById("homeLoggedSub").textContent = `本週大神榜最高 ${p.weeklyBestScore || 0} 分（不累加）｜累計上線 ${formatDuration(p.onlineSeconds)}｜目前站內已有 ${count} 位登入成員`;
+    }
+  }
+
+  function renderHUD() {
+    const p = activeProfile();
+    const info = getLevelInfo(p.xp);
+    document.getElementById("hudOnlineTime").textContent = formatDuration(p.todaySeconds);
+    document.getElementById("hudWeeklyXp").textContent = `${p.weeklyBestScore || 0}分`;
+    document.getElementById("hudRank").textContent = info.rank;
+    document.getElementById("hudXpText").textContent = `${p.xp} XP`;
+    document.getElementById("hudXpFill").style.width = `${info.pct}%`;
+    document.getElementById("mistakeCountBadge").textContent = p.mistakes.length;
+
+    const count = Object.keys(store.profiles).length;
+    const tagEl = document.getElementById("hudLoginTag");
+    if (p.isCustomized) {
+      document.getElementById("hudAvatar").textContent = p.avatar;
+      document.getElementById("hudUserName").textContent = p.name;
+      document.getElementById("hudUserEmail").textContent = p.email || `已登入（共 ${count} 人）`;
+      if (tagEl) tagEl.textContent = "切換/登入";
+    } else {
+      document.getElementById("hudAvatar").textContent = "🔐";
+      document.getElementById("hudUserName").textContent = "登入區";
+      document.getElementById("hudUserEmail").textContent = "點此登入帳號／設暱稱";
+      if (tagEl) tagEl.textContent = "登入";
+    }
+    renderHomeLoginZone();
+  }
+
+  // 每 5 秒累計在線時間
+  setInterval(() => {
+    if (document.visibilityState === "visible") {
+      const p = activeProfile();
+      p.onlineSeconds = (p.onlineSeconds || 0) + 5;
+      p.todaySeconds = (p.todaySeconds || 0) + 5;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      document.getElementById("hudOnlineTime").textContent = formatDuration(p.todaySeconds);
+    }
+  }, 5000);
+
+  function switchView(viewName) {
+    document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+    document.getElementById(`view-${viewName}`).classList.add("active");
+    document.querySelectorAll(".nav-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.view === viewName);
+    });
+    if (viewName === "map") renderMap();
+    if (viewName === "exams") renderExams();
+    if (viewName === "contest") renderContestLobby();
+    if (viewName === "boss") renderBossCatalog();
+    if (viewName === "mistakes") renderMistakes();
+    if (viewName === "profile") renderProfile();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // ==================== 視圖 1：三科全課本星際地圖 ====================
+  function getStars(count) {
+    if (count >= 10) return "★★★";
+    if (count >= 5) return "★★☆";
+    if (count >= 2) return "★☆☆";
+    return "☆☆☆";
+  }
+
+  function renderMap() {
+    const p = activeProfile();
+    const units = allUnits();
+
+    const subMeta = [
+      { key: "math", label: "📐 數學（國小～國三）", color: "#3b82f6" },
+      { key: "english", label: "🔤 英文（國小～國三）", color: "#10b981" },
+      { key: "science", label: "🧪 理化（國二～國三）", color: "#f59e0b" }
+    ];
+    document.getElementById("galaxySummaryStats").innerHTML = subMeta
+      .map((s) => {
+        const list = units.filter((u) => u.subject === s.key);
+        const mastered = list.filter((u) => (p.unitCorrect[u.id] || 0) >= 3).length;
+        const pct = Math.round((mastered / list.length) * 100);
+        return `
+          <div class="galaxy-row">
+            <div class="galaxy-row-top">
+              <span>${s.label}</span>
+              <span>${mastered} / ${list.length} 單元</span>
+            </div>
+            <div class="mini-bar"><div class="mini-bar-fill" style="width:${pct}%;background:${s.color}"></div></div>
+          </div>
+        `;
+      })
+      .join("");
+
+    const filtered = units.filter(
+      (u) => u.subject === currentSubject && (currentGradeFilter === "all" || u.grade === currentGradeFilter)
+    );
+
+    const grid = document.getElementById("unitsGrid");
+    if (!filtered.length) {
+      grid.innerHTML = `<div class="card" style="grid-column:1/-1;"><p style="margin:0;">此科目在此年級無獨立單元（例如理化從國二上開始正式授課），請切換其他年級檢視！</p></div>`;
+      return;
+    }
+
+    grid.innerHTML = filtered
+      .map((u) => {
+        const count = p.unitCorrect[u.id] || 0;
+        return `
+          <article class="unit-card" data-unit-id="${u.id}">
+            <div>
+              <div class="unit-card-top">
+                <span class="grade-pill grade-${u.grade}">${u.semester}</span>
+                <span class="unit-stars" title="已答對 ${count} 題">${getStars(count)}</span>
+              </div>
+              <h3>${u.title}</h3>
+              <p>${u.tagline}</p>
+            </div>
+            <div class="unit-card-footer">
+              <span>已答對 ${count} 題</span>
+              ${u.labId ? `<span class="lab-chip">🔬 含互動實驗室</span>` : `<span>📖 重點＋無限題庫</span>`}
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+
+    grid.querySelectorAll(".unit-card").forEach((card) => {
+      card.addEventListener("click", () => openUnit(card.dataset.unitId, "study"));
+    });
+  }
+
+  // ==================== 視圖 2：單元學習與闖關 ====================
+  function openUnit(unitId, mode = "study") {
+    currentUnit = allUnits().find((u) => u.id === unitId);
+    if (!currentUnit) return;
+    quizSessionCorrect = 0;
+    quizSessionTotal = 0;
+
+    document.getElementById("unitBreadcrumb").textContent = `${currentUnit.semester} ▸ ${currentUnit.title}`;
+    document.getElementById("studyTags").innerHTML = `<span class="grade-pill grade-${currentUnit.grade}">${currentUnit.semester}</span>`;
+    document.getElementById("studyTitle").textContent = currentUnit.title;
+    document.getElementById("studyTagline").textContent = currentUnit.tagline;
+
+    const labBtn = document.getElementById("openLinkedLabBtn");
+    if (currentUnit.labId) {
+      labBtn.style.display = "inline-flex";
+      labBtn.onclick = () => openLab(currentUnit.labId);
+    } else {
+      labBtn.style.display = "none";
+    }
+
+    document.getElementById("studyKeyPoints").innerHTML = currentUnit.keyPoints
+      .map(
+        (kp) => `
+        <div class="kp-item">
+          <strong>${kp.title}</strong>
+          <div>${kp.desc}</div>
+          <span class="kp-formula">${kp.formula}</span>
+        </div>
+      `
+      )
+      .join("");
+
+    document.getElementById("studyTraps").innerHTML = currentUnit.traps.map((t) => `<li>${t}</li>`).join("");
+    document.getElementById("studyMnemonic").textContent = currentUnit.mnemonic;
+    document.getElementById("studyExampleBox").innerHTML = `
+      <div class="example-q">題目：${currentUnit.example.question}</div>
+      ${currentUnit.example.steps.map((s) => `<div class="example-step">${s}</div>`).join("")}
+    `;
+
+    updateUnitMasteryCard();
+    switchView("unit");
+    setUnitMode(mode);
+  }
+
+  function updateUnitMasteryCard() {
+    if (!currentUnit) return;
+    const c = activeProfile().unitCorrect[currentUnit.id] || 0;
+    document.getElementById("unitMasteryStars").textContent = getStars(c);
+    document.getElementById("unitMasteryText").textContent = `已累積答對 ${c} 題（答對 2 / 5 / 10 題可解鎖 1～3 顆星）`;
+  }
+
+  function setUnitMode(mode) {
+    document.querySelectorAll(".mode-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.umode === mode);
+    });
+    document.getElementById("unitStudyPanel").style.display = mode === "study" ? "grid" : "none";
+    document.getElementById("unitPracticePanel").style.display = mode === "practice" ? "block" : "none";
+    if (mode === "practice") loadNextQuestion();
+  }
+
+  function loadNextQuestion() {
+    if (!currentUnit) return;
+    const p = activeProfile();
+    currentQuestion = window.QuestionEngine.generate(currentUnit.id);
+    document.getElementById("quizUnitName").textContent = `${currentUnit.semester}｜${currentUnit.title}`;
+    document.getElementById("quizComboBanner").textContent = p.combo >= 2 ? `🔥 ${p.combo} 連擊中！` : "";
+    document.getElementById("quizSessionCorrect").textContent = quizSessionCorrect;
+    document.getElementById("quizSessionTotal").textContent = quizSessionTotal;
+    document.getElementById("quizPrompt").textContent = currentQuestion.prompt;
+
+    document.getElementById("quizHintBox").style.display = "none";
+    document.getElementById("quizFeedbackBox").style.display = "none";
+    document.getElementById("nextQuestionBtn").style.display = "none";
+    document.getElementById("showHintBtn").disabled = false;
+
+    const optsEl = document.getElementById("quizOptions");
+    const labels = ["A", "B", "C", "D"];
+    optsEl.innerHTML = currentQuestion.options
+      .map((opt, i) => `<button class="option-btn" data-idx="${i}"><strong>${labels[i]}.</strong> ${opt}</button>`)
+      .join("");
+    optsEl.querySelectorAll(".option-btn").forEach((btn) => {
+      btn.addEventListener("click", () => handleAnswer(+btn.dataset.idx));
+    });
+  }
+
+  function handleAnswer(selectedIdx) {
+    const p = activeProfile();
+    const subj = currentUnit.subject || "math";
+    const opts = document.querySelectorAll("#quizOptions .option-btn");
+    opts.forEach((b) => (b.disabled = true));
+
+    const isCorrect = selectedIdx === currentQuestion.answerIndex;
+    quizSessionTotal += 1;
+    p.totalAttempted += 1;
+    p.subjectStats[subj].attempted += 1;
+
+    const fbBox = document.getElementById("quizFeedbackBox");
+    fbBox.style.display = "block";
+    document.getElementById("nextQuestionBtn").style.display = "inline-flex";
+
+    if (isCorrect) {
+      opts[selectedIdx].classList.add("correct");
+      quizSessionCorrect += 1;
+      p.totalCorrect += 1;
+      p.subjectStats[subj].correct += 1;
+      p.combo += 1;
+      p.maxCombo = Math.max(p.maxCombo, p.combo);
+      p.unitCorrect[currentUnit.id] = (p.unitCorrect[currentUnit.id] || 0) + 1;
+      const gain = 15 + Math.min(p.combo * 3, 15);
+      awardXP(gain);
+      fbBox.className = "feedback-box ok";
+      fbBox.textContent = `✅ 答對了！獲得 +${gain} XP（連擊 ${p.combo}）\n\n📖 白話詳解：\n${currentQuestion.explanation}`;
+    } else {
+      opts[selectedIdx].classList.add("wrong");
+      opts[currentQuestion.answerIndex].classList.add("correct");
+      p.combo = 0;
+      p.mistakes.unshift({
+        id: Date.now(),
+        unitTitle: `${currentUnit.semester}｜${currentUnit.title}`,
+        prompt: currentQuestion.prompt,
+        correctAnswer: currentQuestion.options[currentQuestion.answerIndex],
+        explanation: currentQuestion.explanation
+      });
+      if (p.mistakes.length > 40) p.mistakes.pop();
+      saveStore();
+      fbBox.className = "feedback-box err";
+      fbBox.textContent = `❌ 差一點點！正確答案是「${currentQuestion.options[currentQuestion.answerIndex]}」\n（已自動收錄到你的 📕 錯題本）\n\n📖 白話詳解：\n${currentQuestion.explanation}`;
+    }
+
+    document.getElementById("quizSessionCorrect").textContent = quizSessionCorrect;
+    document.getElementById("quizSessionTotal").textContent = quizSessionTotal;
+    updateUnitMasteryCard();
+  }
+
+  // ==================== 視圖 3：互動實驗室 ====================
+  function openLab(labId) {
+    switchView("labs");
+    document.querySelectorAll(".lab-tab").forEach((t) => {
+      t.classList.toggle("active", t.dataset.lab === labId);
+    });
+    window.MathLabs.render(labId, document.getElementById("labStage"));
+    const p = activeProfile();
+    if (!p.visitedLabs.includes(labId)) {
+      p.visitedLabs.push(labId);
+      awardXP(20);
+      showToast("🔬 探索新實驗室！獲得 +20 XP");
+    }
+  }
+
+  // ==================== 視圖 4：三科會考＆名校精華 ====================
+  function ensureExamOptionsShuffled() {
+    (window.EXAM_BANK || []).forEach((ex) => {
+      if (ex._shuffled) return;
+      const correctText = ex.options[ex.answerIndex];
+      const arr = ex.options.slice();
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      ex.options = arr;
+      ex.answerIndex = arr.indexOf(correctText);
+      ex._shuffled = true;
+    });
+  }
+
+  function renderExams() {
+    ensureExamOptionsShuffled();
+    const allEx = window.EXAM_BANK || [];
+    const cntMath = allEx.filter((e) => (e.subject || "math") === "math").length;
+    const cntEng = allEx.filter((e) => e.subject === "english").length;
+    const cntSci = allEx.filter((e) => e.subject === "science").length;
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt("exCountAll", allEx.length);
+    setTxt("exCountMath", cntMath);
+    setTxt("exCountEng", cntEng);
+    setTxt("exCountSci", cntSci);
+
+    const p = activeProfile();
+    const listEl = document.getElementById("examList");
+    const items = allEx.filter((e) => {
+      const sub = e.subject || "math";
+      return currentExamSub === "all" || sub === currentExamSub;
+    });
+
+    const labels = ["A", "B", "C", "D"];
+    listEl.innerHTML = items
+      .map((ex) => {
+        const solved = p.solvedExams.includes(ex.id);
+        return `
+          <article class="exam-card" id="card-${ex.id}">
+            <div class="exam-meta">
+              <span class="grade-pill grade-${ex.semesterKey.slice(0, 2)}">${ex.semesterLabel}</span>
+              <span class="exam-source">${ex.source}</span>
+              <span style="font-weight:700;color:#475569;">考點：${ex.topic}</span>
+              <span style="color:#f59e0b;font-weight:800;">${ex.difficulty}</span>
+              ${solved ? `<span style="color:#16a34a;font-weight:800;">✅ 已破關</span>` : ""}
+            </div>
+            <div class="exam-skill-note">🎯 當年級必備招式：${ex.gradeLevelSkill}</div>
+            <div class="quiz-prompt" style="font-size:18px;margin-bottom:14px;">${ex.prompt}</div>
+            <div class="quiz-options">
+              ${ex.options
+                .map((opt, idx) => `<button class="option-btn exam-opt" data-exid="${ex.id}" data-idx="${idx}"><strong>${labels[idx]}.</strong> ${opt}</button>`)
+                .join("")}
+            </div>
+            <button class="btn btn-accent exam-tutor-btn" data-exid="${ex.id}" data-step="0">🧠 不會做？啟動第 1 步家教引導</button>
+            <div class="feedback-box" id="exfb-${ex.id}" style="display:none;"></div>
+            <div class="tutor-box" id="extutor-${ex.id}" style="display:none;"></div>
+          </article>
+        `;
+      })
+      .join("");
+
+    listEl.querySelectorAll(".exam-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const exId = btn.dataset.exid;
+        const idx = +btn.dataset.idx;
+        const ex = window.EXAM_BANK.find((x) => x.id === exId);
+        const sub = ex.subject || "math";
+        const card = document.getElementById(`card-${exId}`);
+        const btns = card.querySelectorAll(".exam-opt");
+        btns.forEach((b) => (b.disabled = true));
+
+        const fb = document.getElementById(`exfb-${exId}`);
+        fb.style.display = "block";
+        const prof = activeProfile();
+        prof.totalAttempted += 1;
+        prof.subjectStats[sub].attempted += 1;
+
+        if (idx === ex.answerIndex) {
+          btns[idx].classList.add("correct");
+          prof.totalCorrect += 1;
+          prof.subjectStats[sub].correct += 1;
+          const first = !prof.solvedExams.includes(exId);
+          if (first) prof.solvedExams.push(exId);
+          const xp = first ? 30 : 10;
+          awardXP(xp);
+          fb.className = "feedback-box ok";
+          fb.textContent = `🎉 破關成功！「${ex.source}」獲得 +${xp} XP！`;
+        } else {
+          btns[idx].classList.add("wrong");
+          btns[ex.answerIndex].classList.add("correct");
+          prof.mistakes.unshift({
+            id: Date.now(),
+            unitTitle: `${ex.semesterLabel}｜${ex.topic}`,
+            prompt: ex.prompt,
+            correctAnswer: ex.options[ex.answerIndex],
+            explanation: ex.tutorStages.map((s) => `${s.title}\n${s.content}`).join("\n\n")
+          });
+          saveStore();
+          fb.className = "feedback-box err";
+          fb.textContent = `❌ 沒關係！已自動加入錯題本，快點上方「啟動家教引導」看白話拆解！`;
+        }
+      });
+    });
+
+    listEl.querySelectorAll(".exam-tutor-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const exId = btn.dataset.exid;
+        const step = +btn.dataset.step;
+        const ex = window.EXAM_BANK.find((x) => x.id === exId);
+        const box = document.getElementById(`extutor-${exId}`);
+        box.style.display = "block";
+        const nextStep = Math.min(ex.tutorStages.length, step + 1);
+        btn.dataset.step = nextStep;
+        box.innerHTML =
+          `<div style="font-weight:800;color:#92400e;">👨‍🏫 專屬家教引導（用${ex.semesterLabel}學過的招式帶你懂）：</div>` +
+          ex.tutorStages.slice(0, nextStep).map((st) => `<div class="tutor-stage"><strong>${st.title}</strong>${st.content}</div>`).join("");
+        if (nextStep < ex.tutorStages.length) btn.textContent = `🧠 繼續看第 ${nextStep + 1} 步拆解 ➔`;
+        else { btn.textContent = "✅ 全部 3 步驟觀念已展開"; btn.disabled = true; }
+      });
+    });
+  }
+
+  // ==================== 視圖 5：12 大分學期／分科魔王 ====================
+  function renderBossCatalog() {
+    document.getElementById("bossSetup").style.display = "block";
+    document.getElementById("bossArena").style.display = "none";
+    document.getElementById("bossResult").style.display = "none";
+
+    const p = activeProfile();
+    const grid = document.getElementById("bossCardsGrid");
+    grid.innerHTML = window.BOSS_CATALOG.map((b) => {
+      const best = p.bossRecords[b.id] || 0;
+      return `
+        <div class="boss-card">
+          <div>
+            <div class="boss-card-head">
+              <span class="boss-icon-lg">${b.icon}</span>
+              <span class="boss-mult-pill">XP ×${b.xpMultiplier}</span>
+            </div>
+            <div style="margin:6px 0 4px;">
+              <span class="grade-pill grade-${b.id.includes("elem") ? "elem" : b.id.includes("g7") ? "g7" : b.id.includes("g8") ? "g8" : "g9"}">${b.semesterLabel}</span>
+            </div>
+            <h3 style="margin:6px 0;">${b.name}</h3>
+            <p class="muted-text" style="margin-bottom:10px;">${b.desc}</p>
+            <div class="boss-meta-row">
+              <span>❤️ HP ${b.hp}</span>
+              <span>⭐ 每題 ${b.basePoints} 分起</span>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid #f1f5f9;">
+            <span class="muted-text">最高：<strong>${best}</strong> 分</span>
+            <button class="btn btn-accent start-boss-btn" data-boss-id="${b.id}">⚔️ 挑戰</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    grid.querySelectorAll(".start-boss-btn").forEach((btn) => {
+      btn.addEventListener("click", () => startBoss(btn.dataset.bossId));
+    });
+  }
+
+  function startBoss(bossId) {
+    const boss = window.BOSS_CATALOG.find((b) => b.id === bossId) || window.BOSS_CATALOG[1];
+    bossState = { boss, timeLeft: 60, hp: boss.hp, score: 0, correct: 0, streak: 0, q: null };
+    document.getElementById("bossSetup").style.display = "none";
+    document.getElementById("bossResult").style.display = "none";
+    document.getElementById("bossArena").style.display = "block";
+    document.getElementById("bossActiveTitle").textContent = `${boss.icon} ${boss.name}`;
+    document.getElementById("bossHpMax").textContent = boss.hp;
+    loadBossQuestion();
+
+    clearInterval(bossTimerId);
+    bossTimerId = setInterval(() => {
+      bossState.timeLeft -= 1;
+      document.getElementById("bossTimeLeft").textContent = bossState.timeLeft;
+      if (bossState.timeLeft <= 0) finishBoss(false);
+    }, 1000);
+  }
+
+  function loadBossQuestion() {
+    bossState.q = window.QuestionEngine.generateByUnitIds(bossState.boss.unitIds);
+    document.getElementById("bossTimeLeft").textContent = bossState.timeLeft;
+    document.getElementById("bossHpText").textContent = bossState.hp;
+    document.getElementById("bossHpFill").style.width = `${Math.round((bossState.hp / bossState.boss.hp) * 100)}%`;
+    document.getElementById("bossScore").textContent = bossState.score;
+    document.getElementById("bossPrompt").textContent = `【${bossState.q.unitTitle}】\n${bossState.q.prompt}`;
+    document.getElementById("bossFeedback").style.display = "none";
+
+    const optsEl = document.getElementById("bossOptions");
+    const labels = ["A", "B", "C", "D"];
+    optsEl.innerHTML = bossState.q.options
+      .map((o, i) => `<button class="option-btn" data-idx="${i}"><strong>${labels[i]}.</strong> ${o}</button>`)
+      .join("");
+    optsEl.querySelectorAll(".option-btn").forEach((btn) => {
+      btn.addEventListener("click", () => answerBoss(+btn.dataset.idx));
+    });
+  }
+
+  function answerBoss(idx) {
+    const ok = idx === bossState.q.answerIndex;
+    const fb = document.getElementById("bossFeedback");
+    fb.style.display = "block";
+    const p = activeProfile();
+    p.totalAttempted += 1;
+
+    if (ok) {
+      p.totalCorrect += 1;
+      bossState.correct += 1;
+      bossState.streak += 1;
+      const dmg = Math.min(35, 16 + bossState.streak * 3);
+      bossState.hp = Math.max(0, bossState.hp - dmg);
+      const pts = Math.round(bossState.boss.basePoints + bossState.streak * 5);
+      bossState.score += pts;
+      fb.className = "feedback-box ok";
+      fb.textContent = `💥 命中 ${bossState.boss.name}！傷害 -${dmg} HP，得分 +${pts}（${bossState.streak} 連擊）`;
+      if (bossState.hp <= 0) { finishBoss(true); return; }
+    } else {
+      bossState.streak = 0;
+      fb.className = "feedback-box err";
+      fb.textContent = `🛡️ 被魔王擋下！正解：${bossState.q.options[bossState.q.answerIndex]}`;
+    }
+    setTimeout(() => {
+      if (bossState && bossState.timeLeft > 0 && bossState.hp > 0) loadBossQuestion();
+    }, 520);
+  }
+
+  function finishBoss(defeated) {
+    clearInterval(bossTimerId);
+    document.getElementById("bossArena").style.display = "none";
+    document.getElementById("bossResult").style.display = "block";
+
+    const p = activeProfile();
+    const bonus = defeated ? 40 : 0;
+    const finalScore = bossState.score + bonus;
+    const xpGain = Math.max(20, Math.round((finalScore / 2) * bossState.boss.xpMultiplier));
+
+    if (finalScore > p.bossBestScore) p.bossBestScore = finalScore;
+    if (finalScore > (p.bossRecords[bossState.boss.id] || 0)) p.bossRecords[bossState.boss.id] = finalScore;
+    awardXP(xpGain);
+
+    document.getElementById("bossResultTitle").textContent = defeated
+      ? `🏆 成功擊敗 ${bossState.boss.icon} ${bossState.boss.name}！！`
+      : `⏱️ 時間到！挑戰 ${bossState.boss.name} 結束！`;
+    document.getElementById("bossResultSummary").textContent =
+      `本場答對 ${bossState.correct} 題，得分 ${finalScore} 分，套用 ×${bossState.boss.xpMultiplier} 倍率獲得 +${xpGain} XP（提示：想衝「每週大神榜」請到「🏁 每週競賽區」挑戰最高分！）`;
+  }
+
+  // ==================== 視圖 4.5：每週三科綜合競賽區（取最高分不累加） ====================
+  let contestState = null;
+
+  function renderContestLobby() {
+    const p = activeProfile();
+    const wk = getWeekKey();
+    if (p.weekKey !== wk) {
+      p.weeklyBestScore = 0;
+      p.weeklyAttempts = [];
+      p.weekKey = wk;
+      saveStore();
+    }
+    document.getElementById("contestLobby").style.display = "block";
+    document.getElementById("contestArena").style.display = "none";
+    document.getElementById("contestResult").style.display = "none";
+
+    document.getElementById("contestWeekLabel").textContent = `賽季 ${wk}`;
+    document.getElementById("contestMyBestScore").textContent = `${p.weeklyBestScore || 0} 分`;
+    const cnt = (p.weeklyAttempts || []).length;
+    document.getElementById("contestAttemptCount").textContent = cnt
+      ? `本週已測驗 ${cnt} 次（採最高分）`
+      : "本週尚未測驗，快來首戰衝榜！";
+
+    const histEl = document.getElementById("contestHistoryWrap");
+    if (!cnt) {
+      histEl.innerHTML = `<span class="muted-text" style="font-size:13px;">尚無本週測驗紀錄。完成一次三科 20 題測驗後，分數將自動登錄於此！</span>`;
+    } else {
+      histEl.innerHTML = p.weeklyAttempts
+        .map(
+          (a, i) => `
+          <span class="contest-chip ${a.improved ? "record" : ""}">
+            第${i + 1}次（${a.tierLabel}）：<strong>${a.score}分</strong>
+            ${a.improved ? "🏆破紀錄" : "未計分"}
+          </span>`
+        )
+        .join("");
+    }
+  }
+
+  function pickUnitsForContest(tier) {
+    const all = allUnits();
+    const mathPool = all.filter((u) => {
+      if (u.subject !== "math") return false;
+      if (tier === "g7") return u.grade === "elem" || u.grade === "g7";
+      if (tier === "g8") return u.grade === "g7" || u.grade === "g8";
+      return true;
+    });
+    const engPool = all.filter((u) => {
+      if (u.subject !== "english") return false;
+      if (tier === "g7") return u.grade === "elem" || u.grade === "g7";
+      if (tier === "g8") return u.grade === "g7" || u.grade === "g8";
+      return true;
+    });
+    const sciPool = all.filter((u) => {
+      if (u.subject !== "science") return false;
+      if (tier === "g7") return u.grade === "g8"; // 國一組先挑戰國二上基礎生活自然理化
+      if (tier === "g8") return u.grade === "g8";
+      return true;
+    });
+
+    const sampleN = (pool, n) => {
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const u = pool[Math.floor(Math.random() * pool.length)];
+        const q = window.QuestionEngine.generate(u.id);
+        out.push({
+          ...q,
+          subject: u.subject,
+          unitTitle: u.title
+        });
+      }
+      return out;
+    };
+
+    // 數學 7 題 ＋ 英文 7 題 ＋ 理化 6 題 ＝ 共 20 題（每題 5 分，滿分 100 分）
+    const questions = [
+      ...sampleN(mathPool, 7),
+      ...sampleN(engPool, 7),
+      ...sampleN(sciPool, 6)
+    ];
+    for (let i = questions.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [questions[i], questions[j]] = [questions[j], questions[i]];
+    }
+    return questions;
+  }
+
+  function startContest(tier) {
+    const tierNames = { g7: "國一組", g8: "國二組", g9: "國三會考組" };
+    contestState = {
+      tier,
+      tierLabel: tierNames[tier] || "綜合組",
+      questions: pickUnitsForContest(tier),
+      index: 0,
+      score: 0,
+      mathCorrect: 0,
+      engCorrect: 0,
+      sciCorrect: 0,
+      answered: false
+    };
+    document.getElementById("contestLobby").style.display = "none";
+    document.getElementById("contestResult").style.display = "none";
+    document.getElementById("contestArena").style.display = "block";
+    document.getElementById("contestTierBadge").textContent = `🏁 ${contestState.tierLabel}三科競賽`;
+    renderContestQuestion();
+  }
+
+  function renderContestQuestion() {
+    const q = contestState.questions[contestState.index];
+    contestState.answered = false;
+    const subNames = { math: "📐 數學（+5分）", english: "🔤 英文（+5分）", science: "🧪 理化（+5分）" };
+    document.getElementById("contestSubBadge").textContent = subNames[q.subject] || "📐 數學";
+    document.getElementById("contestProgressNum").textContent = contestState.index + 1;
+    document.getElementById("contestLiveScore").textContent = contestState.score;
+    document.getElementById("contestProgressBar").style.width = `${((contestState.index + 1) / contestState.questions.length) * 100}%`;
+
+    document.getElementById("contestPrompt").textContent = `【${q.unitTitle}】\n${q.prompt}`;
+    document.getElementById("contestFeedback").style.display = "none";
+    document.getElementById("nextContestBtn").style.display = "none";
+
+    const optsEl = document.getElementById("contestOptions");
+    const labels = ["A", "B", "C", "D"];
+    optsEl.innerHTML = q.options
+      .map((o, i) => `<button class="option-btn" data-idx="${i}"><strong>${labels[i]}.</strong> ${o}</button>`)
+      .join("");
+    optsEl.querySelectorAll(".option-btn").forEach((btn) => {
+      btn.addEventListener("click", () => answerContest(+btn.dataset.idx));
+    });
+  }
+
+  function answerContest(idx) {
+    if (contestState.answered) return;
+    contestState.answered = true;
+    const q = contestState.questions[contestState.index];
+    const ok = idx === q.answerIndex;
+    const btns = document.querySelectorAll("#contestOptions .option-btn");
+    btns.forEach((b) => (b.disabled = true));
+
+    const p = activeProfile();
+    p.totalAttempted += 1;
+    p.subjectStats[q.subject].attempted += 1;
+
+    const fb = document.getElementById("contestFeedback");
+    fb.style.display = "block";
+
+    if (ok) {
+      btns[idx].classList.add("correct");
+      contestState.score += 5;
+      if (q.subject === "math") contestState.mathCorrect += 1;
+      if (q.subject === "english") contestState.engCorrect += 1;
+      if (q.subject === "science") contestState.sciCorrect += 1;
+      p.totalCorrect += 1;
+      p.subjectStats[q.subject].correct += 1;
+      document.getElementById("contestLiveScore").textContent = contestState.score;
+      fb.className = "feedback-box ok";
+      fb.textContent = `✅ 答對了！本場競賽 +5 分（目前 ${contestState.score} / 100 分）\n📖 解析：${q.explanation}`;
+    } else {
+      btns[idx].classList.add("wrong");
+      btns[q.answerIndex].classList.add("correct");
+      p.mistakes.unshift({
+        id: Date.now() + Math.random(),
+        unitTitle: `競賽｜${q.unitTitle}`,
+        prompt: q.prompt,
+        correctAnswer: q.options[q.answerIndex],
+        explanation: q.explanation
+      });
+      if (p.mistakes.length > 40) p.mistakes.pop();
+      fb.className = "feedback-box err";
+      fb.textContent = `❌ 答錯了！正確答案是「${q.options[q.answerIndex]}」（已收錄至錯題本）\n📖 解析：${q.explanation}`;
+    }
+    saveStore();
+
+    const nextBtn = document.getElementById("nextContestBtn");
+    nextBtn.style.display = "inline-flex";
+    nextBtn.textContent = contestState.index + 1 >= contestState.questions.length ? "🏁 交卷看本週大神榜積分 ➔" : "下一題 ➔";
+  }
+
+  function finishContest() {
+    document.getElementById("contestArena").style.display = "none";
+    document.getElementById("contestResult").style.display = "block";
+
+    const p = activeProfile();
+    const wk = getWeekKey();
+    if (p.weekKey !== wk) {
+      p.weeklyBestScore = 0;
+      p.weeklyAttempts = [];
+      p.weekKey = wk;
+    }
+
+    const finalScore = contestState.score;
+    const prevBest = p.weeklyBestScore || 0;
+    const improved = finalScore > prevBest;
+    if (improved) {
+      p.weeklyBestScore = finalScore;
+    }
+
+    p.weeklyAttempts.push({
+      score: finalScore,
+      mathScore: contestState.mathCorrect * 5,
+      engScore: contestState.engCorrect * 5,
+      sciScore: contestState.sciCorrect * 5,
+      tierLabel: contestState.tierLabel,
+      time: new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }),
+      improved
+    });
+
+    // 給予個人升級 XP 獎勵（不影響大神榜最高分！）
+    const xpBonus = Math.max(15, Math.round(finalScore / 2));
+    awardXP(xpBonus);
+
+    document.getElementById("contestResultTitle").textContent = improved
+      ? `🎉 恭喜刷新本週三科競賽最高紀錄！`
+      : `🏁 本場三科競賽完成！`;
+    document.getElementById("contestFinalScoreHero").textContent = `${finalScore} 分 / 100 分`;
+
+    const banner = document.getElementById("contestRecordBanner");
+    if (improved) {
+      banner.className = "feedback-box ok";
+      banner.textContent = `🏆 破紀錄成功！你的「每週大神榜積分」已從 ${prevBest} 分 ➔ 正式更新為 ${finalScore} 分！（另贈個人升級經驗 +${xpBonus} XP）`;
+    } else {
+      banner.className = "feedback-box err";
+      banner.textContent = `ℹ️ 本次得分 ${finalScore} 分，未超過你本週最高紀錄 ${prevBest} 分！依規則「不累加、不計分」，你的每週大神榜積分維持 ${prevBest} 分。（仍贈練習獎勵 +${xpBonus} XP）`;
+    }
+
+    document.getElementById("contestResultBreakdown").textContent =
+      `三科得分明細：📐 數學 ${contestState.mathCorrect}/7 題（${contestState.mathCorrect * 5}分）｜🔤 英文 ${contestState.engCorrect}/7 題（${contestState.engCorrect * 5}分）｜🧪 理化 ${contestState.sciCorrect}/6 題（${contestState.sciCorrect * 5}分）`;
+  }
+
+  // ==================== 視圖 6：錯題本 ====================
+  function renderMistakes() {
+    const p = activeProfile();
+    const el = document.getElementById("mistakesList");
+    if (!p.mistakes.length) {
+      el.innerHTML = `<div class="card"><p style="margin:0;font-size:16px;">🎉 太棒了！${p.name} 目前沒有待複習的錯題！</p></div>`;
+      return;
+    }
+    el.innerHTML = p.mistakes
+      .map(
+        (m) => `
+        <div class="mistake-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+            <span class="quiz-badge">${m.unitTitle}</span>
+            <button class="btn btn-secondary" data-fix-id="${m.id}">✅ 我搞懂了！消滅錯題 (+15 XP)</button>
+          </div>
+          <div style="font-weight:800;font-size:16px;white-space:pre-line;margin-bottom:8px;">${m.prompt}</div>
+          <div style="color:#16a34a;font-weight:700;margin-bottom:6px;">正確答案：${m.correctAnswer}</div>
+          <div style="color:#475569;font-size:14px;white-space:pre-line;">${m.explanation}</div>
+        </div>
+      `
+      )
+      .join("");
+
+    el.querySelectorAll("[data-fix-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = +btn.dataset.fixId;
+        p.mistakes = p.mistakes.filter((m) => m.id !== id);
+        p.mistakesFixed += 1;
+        awardXP(15);
+        showToast("🛠️ 消滅一題錯題！獲得 +15 XP");
+        renderMistakes();
+      });
+    });
+  }
+
+  // ==================== 視圖 7：每週大神榜＆後台詳細報表寄送 ====================
+  function buildAdminReportText() {
+    const wk = getWeekKey();
+    const realPlayers = Object.values(store.profiles).sort((a, b) => (b.weeklyBestScore || 0) - (a.weeklyBestScore || 0));
+    const lines = [
+      `【星際學霸冒險 EduQuest TW｜後台學習詳細分析報告】`,
+      `報告時間：${new Date().toLocaleString("zh-TW")}`,
+      `目前賽季週次：${wk}（每週一自動更新｜採三科競賽最高分制，不累加）`,
+      `已登錄真實玩家人數：${realPlayers.length} 人`,
+      `================================================`
+    ];
+    realPlayers.forEach((pl, idx) => {
+      const acc = pl.totalAttempted ? Math.round((pl.totalCorrect / pl.totalAttempted) * 100) : 0;
+      const ms = pl.subjectStats.math;
+      const es = pl.subjectStats.english;
+      const ss = pl.subjectStats.science;
+      const fmtSub = (st) => `${st.correct}/${st.attempted} (${st.attempted ? Math.round((st.correct / st.attempted) * 100) : 0}%)`;
+      const weakUnits = pl.mistakes.slice(0, 3).map((m) => m.unitTitle);
+      const attempts = pl.weeklyAttempts || [];
+      const trace = attempts.length
+        ? attempts.map((a, i) => `第${i + 1}次 ${a.score}分${a.improved ? "(破紀錄)" : "(不計)"}`).join(" → ")
+        : "本週尚未參加競賽";
+      lines.push(
+        `\n#${idx + 1} ${pl.name}（帳號/Gmail：${pl.email || "未填寫"}）`,
+        `  - 本週大神榜積分（三科最高分・不累加）：${pl.weeklyBestScore || 0} / 100 分 ｜ 個人累計 XP：${pl.xp} XP`,
+        `  - 本週競賽軌跡（共 ${attempts.length} 次）：${trace}`,
+        `  - 上線時間：今日 ${formatDuration(pl.todaySeconds)} ｜ 累計 ${formatDuration(pl.onlineSeconds)}`,
+        `  - 整體答題：答對 ${pl.totalCorrect} / ${pl.totalAttempted} 題（正確率 ${acc}%）`,
+        `  - 三科細項：數學 ${fmtSub(ms)} ｜ 英文 ${fmtSub(es)} ｜ 理化 ${fmtSub(ss)}`,
+        `  - 會考精華破關：${pl.solvedExams.length} / ${window.EXAM_BANK.length} 題 ｜ Boss 最高分：${pl.bossBestScore} 分`,
+        `  - 待加強錯題領域：${weakUnits.length ? [...new Set(weakUnits)].join("、") : "目前表現穩定，無待複習錯題"}`
+      );
+    });
+    return lines.join("\n");
+  }
+
+  function renderProfile() {
+    const wk = getWeekKey();
+    document.getElementById("weeklyResetNote").textContent =
+      `目前賽季：${wk}（每週一 00:00 自動更新｜僅採計「🏁 每週競賽區」三科合併測驗最高分，滿分 100 分，絕不累加！）`;
+
+    const realList = Object.values(store.profiles);
+    const board = [...realList, ...WEEKLY_RIVALS].sort((a, b) => (b.weeklyBestScore || 0) - (a.weeklyBestScore || 0));
+    const me = activeProfile();
+    const myBest = me.weeklyBestScore || 0;
+    const myRank = board.findIndex((x) => x.id === me.id) + 1;
+    const top1 = board[0];
+    const top1Best = top1.weeklyBestScore || 0;
+    document.getElementById("myRankBanner").textContent =
+      myRank === 1 && myBest > 0
+        ? `👑 太強了！${me.name} 目前是本週全站第 1 名（最高 ${myBest} 分）！`
+        : myBest === 0
+          ? `🏁 ${me.name} 本週尚未參加競賽（0 分）｜快去測驗衝榜吧！`
+          : `🔥 ${me.name} 目前第 ${myRank} 名（最高 ${myBest} 分）｜距離第 1 名（${top1.name} ${top1Best} 分）差 ${top1Best - myBest} 分！`;
+
+    const medals = ["🥇", "🥈", "🥉"];
+    document.getElementById("leaderboardList").innerHTML = board
+      .map((pl, i) => {
+        const isMe = pl.id === me.id;
+        const acc = pl.totalAttempted ? Math.round((pl.totalCorrect / pl.totalAttempted) * 100) : 0;
+        const best = pl.weeklyBestScore || 0;
+        const attCnt = (pl.weeklyAttempts || []).length;
+        return `
+          <div class="pk-player-card ${i === 0 ? "leading" : ""}" style="${isMe ? "border-color:#2563eb;" : ""}">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="font-size:24px;font-weight:900;min-width:34px;">${medals[i] || `#${i + 1}`}</span>
+                <span style="font-size:24px;">${pl.avatar}</span>
+                <div>
+                  <strong style="font-size:17px;">${pl.name} ${isMe ? "（目前登入）" : ""}</strong>
+                  <div style="font-size:12px;color:#64748b;">${pl.email || "未填帳號"} ｜ 本週測驗 ${attCnt} 次 ｜ 上線 ${formatDuration(pl.onlineSeconds)} ｜ 正確率 ${acc}%</div>
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:20px;font-weight:900;color:#ea580c;">本週最高 ${best} 分</div>
+                <div style="font-size:12px;color:#64748b;">三科合併・不累加（個人 ${pl.xp} XP）</div>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    // 後台詳細分析預覽
+    document.getElementById("adminReportPreview").textContent = buildAdminReportText();
+
+    // 勳章與個人統計
+    document.getElementById("badgesGrid").innerHTML = window.MATHQUEST_BADGES.map((b) => {
+      const unlocked = me.badges.includes(b.id);
+      return `
+        <div class="badge-card ${unlocked ? "unlocked" : "locked"}">
+          <div class="badge-icon">${b.icon}</div>
+          <div class="badge-name">${b.name}</div>
+          <div class="badge-desc">${b.desc}</div>
+        </div>
+      `;
+    }).join("");
+
+    const acc = me.totalAttempted ? Math.round((me.totalCorrect / me.totalAttempted) * 100) : 0;
+    document.getElementById("profileStats").innerHTML = `
+      <div class="stat-box"><strong>${myBest} 分</strong><span>本週大神榜最高分</span></div>
+      <div class="stat-box"><strong>${formatDuration(me.onlineSeconds)}</strong><span>累計上線時間</span></div>
+      <div class="stat-box"><strong>${me.totalCorrect} 題 (${acc}%)</strong><span>三科總答對</span></div>
+      <div class="stat-box"><strong>${me.solvedExams.length} / ${window.EXAM_BANK.length}</strong><span>會考精華破關</span></div>
+    `;
+  }
+
+  // 一鍵寄送後台詳細分析至 vanns123@gmail.com (FormSubmit AJAX)
+  document.getElementById("sendGmailReportBtn").addEventListener("click", async () => {
+    const statusEl = document.getElementById("emailReportStatus");
+    statusEl.style.display = "block";
+    statusEl.className = "feedback-box ok";
+    statusEl.textContent = `⏳ 正在將詳細後台學習分析報表寄送到 ${ADMIN_EMAIL}...`;
+
+    const report = buildAdminReportText();
+    try {
+      const resp = await fetch(`https://formsubmit.co/ajax/${ADMIN_EMAIL}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          _subject: `【星際學霸冒險】後台學習詳細分析報告 (${todayStr()})`,
+          _template: "table",
+          賽季週次: getWeekKey(),
+          已登錄人數: `${Object.keys(store.profiles).length} 人`,
+          詳細分析報告: report
+        })
+      });
+      if (resp.ok) {
+        statusEl.textContent = `✅ 已成功寄出後台詳細分析報告到 ${ADMIN_EMAIL}！請至 Gmail 收件匣查收！`;
+        showToast("📧 後台分析報告已寄送至 Gmail！");
+      } else {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+    } catch (err) {
+      statusEl.className = "feedback-box err";
+      statusEl.textContent = `⚠️ 直接寄信需要連線網路（或瀏覽器從 file:// 阻擋跨域）。若部署至 GitHub Pages 後即可一鍵寄信；您現在也可以先點右側「📋 複製報表文字」貼上！`;
+    }
+  });
+
+  document.getElementById("copyReportBtn").addEventListener("click", () => {
+    navigator.clipboard.writeText(buildAdminReportText()).then(() => showToast("📋 已複製完整後台分析報表！"));
+  });
+
+  // ==================== 通用登入區彈窗 ====================
+  function openAccountModal() {
+    document.getElementById("accountModal").style.display = "flex";
+    const cur = activeProfile();
+    selectedEditAvatar = cur.avatar || "🧑‍🚀";
+    document.getElementById("editPlayerName").value = cur.isCustomized ? cur.name : "";
+    document.getElementById("editPlayerEmail").value = cur.email || "";
+    renderAvatarPicker("editAvatarPicker", selectedEditAvatar, (av) => {
+      selectedEditAvatar = av;
+    });
+    renderAvatarPicker("newAvatarPicker", selectedNewAvatar, (av) => {
+      selectedNewAvatar = av;
+    });
+
+    const listEl = document.getElementById("profileSwitcherList");
+    listEl.innerHTML = Object.values(store.profiles)
+      .map(
+        (pl) => `
+        <button class="profile-switch-item ${pl.id === store.activeId ? "active" : ""}" data-pid="${pl.id}">
+          <div style="font-size:18px;font-weight:900;margin-bottom:4px;">${pl.avatar} ${pl.name} ${pl.id === store.activeId ? '<span style="font-size:11px;background:#2563eb;color:#fff;padding:2px 6px;border-radius:999px;margin-left:4px;">目前</span>' : ""}</div>
+          <div style="font-size:12.5px;color:#2563eb;font-weight:700;">本週最高 ${pl.weeklyBestScore || 0} 分｜上線 ${formatDuration(pl.onlineSeconds)}</div>
+          <div style="font-size:11.5px;color:#64748b;margin-top:2px;">${pl.email || "未填帳號 / Gmail"}</div>
+        </button>
+      `
+      )
+      .join("");
+
+    listEl.querySelectorAll(".profile-switch-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        store.activeId = btn.dataset.pid;
+        saveStore();
+        showToast(`👋 歡迎回來，${activeProfile().name}！`);
+        openAccountModal();
+        renderMap();
+        renderProfile();
+      });
+    });
+
+    const cid = localStorage.getItem(GOOGLE_CLIENT_STORAGE) || "";
+    document.getElementById("googleClientIdInput").value = cid;
+    initGoogleButton(cid);
+  }
+
+  function loginOrCreatePlayer(accountStr, nicknameStr, avatarStr, overwriteGuest = false) {
+    const email = (accountStr || "").trim();
+    const name = (nicknameStr || "").trim();
+    if (!name) {
+      showToast("⚠️ 請輸入你想要使用的暱稱！");
+      return false;
+    }
+
+    // 若填了帳號/Gmail 且系統內已有同帳號，直接幫他登入舊紀錄並同步暱稱與頭像
+    if (email) {
+      const existing = Object.values(store.profiles).find(
+        (pr) => pr.email && pr.email.toLowerCase() === email.toLowerCase()
+      );
+      if (existing) {
+        existing.name = name;
+        existing.avatar = avatarStr || existing.avatar;
+        existing.isCustomized = true;
+        store.activeId = existing.id;
+        saveStore();
+        showToast(`👋 歡迎回來，${existing.avatar} ${existing.name}（已載入你的進度）！`);
+        renderMap();
+        renderProfile();
+        return true;
+      }
+    }
+
+    const cur = activeProfile();
+    if (overwriteGuest && cur && !cur.isCustomized) {
+      cur.name = name;
+      cur.email = email;
+      cur.avatar = avatarStr || "🧑‍🚀";
+      cur.isCustomized = true;
+      saveStore();
+      showToast(`🎉 登入成功！歡迎 ${cur.avatar} ${cur.name} 開始冒險！`);
+      renderMap();
+      renderProfile();
+      return true;
+    }
+
+    const id = "u_" + Date.now();
+    store.profiles[id] = createProfile(id, name, avatarStr || "🦊", email, true);
+    store.activeId = id;
+    saveStore();
+    showToast(`🎉 歡迎新玩家 ${avatarStr || "🦊"} ${name} 加入星際學霸冒險！`);
+    renderMap();
+    renderProfile();
+    return true;
+  }
+
+  function decodeJwtPayload(token) {
+    try {
+      const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      return JSON.parse(decodeURIComponent(atob(base64).split("").map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2)).join("")));
+    } catch { return null; }
+  }
+
+  function initGoogleButton(clientId) {
+    const box = document.getElementById("googleBtnContainer");
+    const status = document.getElementById("googleStatusText");
+    box.innerHTML = "";
+    if (!clientId) {
+      status.textContent = "目前可直接用上方「新同學／新成員加入登入」輸入暱稱與 Gmail 立刻參戰！部署至線上網址後填寫 Client ID 即可開啟 Google 一鍵登入。";
+      return;
+    }
+    if (window.google && window.google.accounts && window.google.accounts.id) {
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: (resp) => {
+          const payload = decodeJwtPayload(resp.credential);
+          if (!payload) return;
+          const email = payload.email || "";
+          const name = payload.name || email.split("@")[0];
+          const existing = Object.values(store.profiles).find((pr) => pr.email && pr.email.toLowerCase() === email.toLowerCase());
+          if (existing) {
+            existing.isCustomized = true;
+            store.activeId = existing.id;
+          } else {
+            const nid = "g_" + Date.now();
+            store.profiles[nid] = createProfile(nid, name, "🎓", email, true);
+            store.activeId = nid;
+          }
+          saveStore();
+          showToast(`✅ Google 登入成功：${name} (${email})`);
+          document.getElementById("accountModal").style.display = "none";
+          renderProfile();
+        }
+      });
+      window.google.accounts.id.renderButton(box, { theme: "outline", size: "large", text: "signin_with" });
+      status.textContent = "已啟用 Google 帳號一鍵登入！";
+    } else {
+      status.textContent = "離線模式中，請直接於上方輸入暱稱與 Gmail 登入！";
+    }
+  }
+
+  // ==================== 事件綁定 ====================
+  document.querySelectorAll(".nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (btn.dataset.view === "labs") openLab("fraction");
+      else switchView(btn.dataset.view);
+    });
+  });
+
+  document.getElementById("goHomeBtn").addEventListener("click", () => switchView("map"));
+  document.getElementById("backToMapBtn").addEventListener("click", () => switchView("map"));
+  document.getElementById("accountPillBtn").addEventListener("click", openAccountModal);
+  document.getElementById("closeAccountModal").addEventListener("click", () => {
+    document.getElementById("accountModal").style.display = "none";
+  });
+  document.getElementById("accountModal").addEventListener("click", (e) => {
+    if (e.target.id === "accountModal") {
+      document.getElementById("accountModal").style.display = "none";
+    }
+  });
+
+  // 首頁顯眼登入區事件
+  document.getElementById("homeLoginSubmitBtn").addEventListener("click", () => {
+    const acc = document.getElementById("homeAccountInput").value;
+    const nick = document.getElementById("homeNicknameInput").value;
+    if (loginOrCreatePlayer(acc, nick, selectedHomeAvatar, true)) {
+      document.getElementById("homeAccountInput").value = "";
+      document.getElementById("homeNicknameInput").value = "";
+    }
+  });
+  document.getElementById("homeOpenModalBtn").addEventListener("click", openAccountModal);
+  document.getElementById("homeEditProfileBtn").addEventListener("click", openAccountModal);
+  document.getElementById("homeSwitchAccountBtn").addEventListener("click", openAccountModal);
+
+  // 彈窗內：修改目前帳號的暱稱／帳號／頭像
+  document.getElementById("saveCurrentProfileBtn").addEventListener("click", () => {
+    const name = document.getElementById("editPlayerName").value.trim();
+    const email = document.getElementById("editPlayerEmail").value.trim();
+    if (!name) { showToast("⚠️ 暱稱不能空白喔！"); return; }
+    const p = activeProfile();
+    p.name = name;
+    p.email = email;
+    p.avatar = selectedEditAvatar;
+    p.isCustomized = true;
+    saveStore();
+    showToast(`✅ 已更新為 ${p.avatar} ${p.name}！`);
+    openAccountModal();
+    renderMap();
+    renderProfile();
+  });
+
+  // 彈窗內：新增同學／登入新帳號
+  document.getElementById("addNewPlayerBtn").addEventListener("click", () => {
+    const name = document.getElementById("newPlayerName").value.trim();
+    const email = document.getElementById("newPlayerEmail").value.trim();
+    if (loginOrCreatePlayer(email, name, selectedNewAvatar, false)) {
+      document.getElementById("newPlayerName").value = "";
+      document.getElementById("newPlayerEmail").value = "";
+      openAccountModal();
+    }
+  });
+
+  document.getElementById("saveGoogleClientIdBtn").addEventListener("click", () => {
+    const val = document.getElementById("googleClientIdInput").value.trim();
+    localStorage.setItem(GOOGLE_CLIENT_STORAGE, val);
+    initGoogleButton(val);
+    showToast("✅ 已儲存 Google Client ID！");
+  });
+
+  document.querySelectorAll("#subjectTabs .grade-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      currentSubject = tab.dataset.subject;
+      document.querySelectorAll("#subjectTabs .grade-tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      renderMap();
+    });
+  });
+
+  document.querySelectorAll("#gradeTabs .grade-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      currentGradeFilter = tab.dataset.grade;
+      document.querySelectorAll("#gradeTabs .grade-tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      renderMap();
+    });
+  });
+
+  document.querySelectorAll("#examSubTabs .grade-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      currentExamSub = tab.dataset.exsub;
+      document.querySelectorAll("#examSubTabs .grade-tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      renderExams();
+    });
+  });
+
+  document.getElementById("quickStartG7Btn").addEventListener("click", () => openUnit("g7_negative", "study"));
+  document.getElementById("quickExamBtn").addEventListener("click", () => switchView("exams"));
+  document.getElementById("quickRankBtn").addEventListener("click", () => switchView("profile"));
+  document.getElementById("goContestFromRankBtn").addEventListener("click", () => switchView("contest"));
+
+  // 每週競賽區事件綁定
+  document.querySelectorAll(".start-contest-btn").forEach((btn) => {
+    btn.addEventListener("click", () => startContest(btn.dataset.tier));
+  });
+  document.getElementById("nextContestBtn").addEventListener("click", () => {
+    if (!contestState) return;
+    contestState.index += 1;
+    if (contestState.index >= contestState.questions.length) finishContest();
+    else renderContestQuestion();
+  });
+  document.getElementById("quitContestBtn").addEventListener("click", () => {
+    if (confirm("確定要放棄本場競賽嗎？（本場不會計分）")) {
+      contestState = null;
+      renderContestLobby();
+    }
+  });
+  document.getElementById("contestGoRankBtn").addEventListener("click", () => switchView("profile"));
+  document.getElementById("contestRetryBtn").addEventListener("click", () => renderContestLobby());
+
+  document.querySelectorAll(".mode-btn").forEach((b) => {
+    b.addEventListener("click", () => setUnitMode(b.dataset.umode));
+  });
+  document.getElementById("startPracticeFromStudy").addEventListener("click", () => setUnitMode("practice"));
+  document.getElementById("nextQuestionBtn").addEventListener("click", loadNextQuestion);
+  document.getElementById("showHintBtn").addEventListener("click", () => {
+    if (!currentQuestion) return;
+    const box = document.getElementById("quizHintBox");
+    box.textContent = `💡 第一步提示：${currentQuestion.hint}`;
+    box.style.display = "block";
+    document.getElementById("showHintBtn").disabled = true;
+  });
+
+  document.querySelectorAll(".lab-tab").forEach((tab) => {
+    tab.addEventListener("click", () => openLab(tab.dataset.lab));
+  });
+
+  document.getElementById("retryBossBtn").addEventListener("click", () => {
+    if (bossState && bossState.boss) startBoss(bossState.boss.id);
+    else renderBossCatalog();
+  });
+  document.getElementById("backBossListBtn").addEventListener("click", renderBossCatalog);
+
+  document.getElementById("exportProgressBtn").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(store, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `eduquest_tw_${todayStr()}.json`;
+    a.click();
+    showToast("💾 已匯出全站學習紀錄！");
+  });
+
+  document.getElementById("importProgressInput").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const imported = JSON.parse(reader.result);
+        if (imported && imported.profiles) {
+          store = imported;
+          saveStore();
+          renderProfile();
+          showToast("📂 已成功匯入紀錄！");
+        }
+      } catch { showToast("⚠️ 檔案格式錯誤"); }
+    };
+    reader.readAsText(file);
+  });
+
+  document.getElementById("resetProgressBtn").addEventListener("click", () => {
+    const p = activeProfile();
+    if (confirm(`確定要重置「${p.name}」的紀錄嗎？`)) {
+      store.profiles[p.id] = createProfile(p.id, p.name, p.avatar, p.email);
+      saveStore();
+      renderProfile();
+      showToast(`🗑️ 已重置 ${p.name} 的進度`);
+    }
+  });
+
+  renderHUD();
+  renderMap();
+})();

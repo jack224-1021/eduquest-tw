@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>星際學霸冒險 EduQuest TW｜數學・英文・理化 國小～國三會考互動基地</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <!-- 頂部遊戲化導覽列 -->
+  <header class="topbar">
+    <div class="brand" id="goHomeBtn" role="button" tabindex="0">
+      <span class="brand-logo">🚀</span>
+      <div>
+        <div class="brand-title">星際學霸冒險 <span class="brand-sub">EduQuest TW</span></div>
+        <div class="brand-desc">數學 × 英文 × 理化｜108課綱 62 完整課本章節・互動競賽基地</div>
+      </div>
+    </div>
+
+    <nav class="main-nav" aria-label="主選單">
+      <button class="nav-btn active" data-view="map">🗺️ 三科地圖</button>
+      <button class="nav-btn" data-view="labs">🔬 互動實驗室</button>
+      <button class="nav-btn" data-view="exams">📜 會考＆名校</button>
+      <button class="nav-btn" data-view="contest">🏁 每週競賽</button>
+      <button class="nav-btn" data-view="boss">⚔️ 魔王挑戰</button>
+      <button class="nav-btn" data-view="mistakes">📕 錯題本 <span class="pill-count" id="mistakeCountBadge">0</span></button>
+      <button class="nav-btn" data-view="profile">🏆 大神榜＆後台</button>
+    </nav>
+
+    <div class="player-hud">
+      <div class="hud-stat" title="今日上線時間">⏱️ <span id="hudOnlineTime">0分</span></div>
+      <div class="hud-stat" title="本週三科競賽最高分（不累加，滿分100分）">🏅 本週最高 <span id="hudWeeklyXp">0分</span></div>
+      <div class="hud-level">
+        <div class="level-top">
+          <span id="hudRank">LV.1 學霸新手</span>
+          <span id="hudXpText">0 XP</span>
+        </div>
+        <div class="xp-bar"><div class="xp-fill" id="hudXpFill" style="width: 0%"></div></div>
+      </div>
+      <!-- 右上角顯眼通用登入區按鈕 -->
+      <button class="account-pill account-pill-highlight" id="accountPillBtn" title="開啟登入區：登入帳號、設定暱稱、切換同學或 Google 登入">
+        <span id="hudAvatar" class="hud-avatar-lg">🔐</span>
+        <span class="account-pill-meta">
+          <strong id="hudUserName">登入區</strong>
+          <small id="hudUserEmail">點此登入帳號／設暱稱</small>
+        </span>
+        <span class="login-pill-tag" id="hudLoginTag">登入</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== 視圖 1：三科全課本星際地圖 ==================== -->
+    <section id="view-map" class="view active">
+      <!-- 首頁最上方：顯眼「玩家登入區」橫幅（一進站就能自己登入帳號、設定暱稱與頭像） -->
+      <div class="login-zone-card" id="homeLoginZone">
+        <!-- 未自訂／快速登入表單 -->
+        <div id="homeLoginFormWrap">
+          <div class="login-zone-head">
+            <div>
+              <span class="login-zone-badge">🔐 玩家登入區</span>
+              <h2>先登入你的帳號、取一個帥氣暱稱，再開始衝榜！</h2>
+              <p>輸入自己的帳號（或 Gmail）與暱稱，系統會自動幫你記錄上線時間、三科成績與每週大神榜排名。</p>
+            </div>
+            <button class="btn btn-ghost" id="homeOpenModalBtn" type="button">👥 查看已登入名單</button>
+          </div>
+          <div class="login-zone-form">
+            <div class="login-field">
+              <label for="homeAccountInput">📧 帳號 / Gmail</label>
+              <input type="text" id="homeAccountInput" class="text-input" placeholder="輸入 Gmail 或自訂帳號（例：kevin@gmail.com）" />
+            </div>
+            <div class="login-field">
+              <label for="homeNicknameInput">🏷️ 設定自己的暱稱</label>
+              <input type="text" id="homeNicknameInput" class="text-input" placeholder="取一個酷炫暱稱（例：國一數學王、小智）" />
+            </div>
+            <div class="login-field login-field-avatar">
+              <label>🎭 挑選專屬頭像</label>
+              <div class="avatar-picker" id="homeAvatarPicker"></div>
+            </div>
+            <button class="btn btn-accent login-submit-btn" id="homeLoginSubmitBtn" type="button">🚀 登入並儲存暱稱</button>
+          </div>
+        </div>
+
+        <!-- 已登入狀態精簡列 -->
+        <div id="homeLoggedInBar" style="display:none;" class="logged-in-bar">
+          <div class="logged-in-info">
+            <span class="logged-in-avatar" id="homeLoggedAvatar">🧑‍🚀</span>
+            <div>
+              <div class="logged-in-title">
+                歡迎回來，<strong id="homeLoggedName"></strong>！
+                <span class="logged-in-account" id="homeLoggedAccount"></span>
+              </div>
+              <div class="logged-in-sub" id="homeLoggedSub"></div>
+            </div>
+          </div>
+          <div class="logged-in-actions">
+            <button class="btn btn-secondary" id="homeEditProfileBtn" type="button">✏️ 修改暱稱 / 頭像</button>
+            <button class="btn btn-ghost" id="homeSwitchAccountBtn" type="button">🔄 切換帳號 / 新同學登入</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-banner">
+        <div class="hero-text">
+          <div class="hero-badge">台灣 108 課綱完整 62 章節・融合 Brilliant × Mathigon × Duolingo × PhET × 均一 × PaGamO</div>
+          <h1>數學・英文・理化，一場星際闖關全部拿下！</h1>
+          <p>完整收錄課本所有單元（國小銜接～國三會考）！看 30 秒重點、玩 11 大視覺／語音互動實驗室、挑戰分學期魔王與歷屆會考真題，還能跟同學一起衝「每週大神榜」！</p>
+          <div class="hero-actions">
+            <button class="btn btn-primary" id="quickStartG7Btn">🎯 馬上開始國一重點</button>
+            <button class="btn btn-secondary" id="quickExamBtn">📜 刷會考＆名校精華</button>
+            <button class="btn btn-accent" id="quickRankBtn">🏆 看本週大神榜</button>
+          </div>
+        </div>
+        <div class="hero-progress-card">
+          <h3>📊 你的三科探索進度</h3>
+          <div class="galaxy-mini-stats" id="galaxySummaryStats"></div>
+        </div>
+      </div>
+
+      <!-- 科目切換列（數學 / 英文 / 理化） -->
+      <div class="grade-tabs" id="subjectTabs" style="margin-bottom:12px;">
+        <button class="grade-tab active" data-subject="math">📐 數學（國小～國三｜26單元）</button>
+        <button class="grade-tab" data-subject="english">🔤 英文（國小～國三｜18單元）</button>
+        <button class="grade-tab" data-subject="science">🧪 理化（國二～國三｜18單元）</button>
+      </div>
+
+      <!-- 年級篩選列 -->
+      <div class="grade-tabs" id="gradeTabs">
+        <button class="grade-tab active" data-grade="all">🌌 全部年級</button>
+        <button class="grade-tab" data-grade="elem">🌱 國小基礎</button>
+        <button class="grade-tab" data-grade="g7">🟢 國一（七年級）</button>
+        <button class="grade-tab" data-grade="g8">🟡 國二（八年級）</button>
+        <button class="grade-tab" data-grade="g9">🔴 國三（九年級會考）</button>
+      </div>
+
+      <div class="units-grid" id="unitsGrid"></div>
+    </section>
+
+    <!-- ==================== 視圖 2：單元學習與刷題闖關 ==================== -->
+    <section id="view-unit" class="view">
+      <div class="unit-header-bar">
+        <button class="btn btn-ghost" id="backToMapBtn">← 返回三科地圖</button>
+        <div class="unit-breadcrumb" id="unitBreadcrumb"></div>
+        <div class="unit-mode-switch">
+          <button class="mode-btn active" data-umode="study">📖 重點整理</button>
+          <button class="mode-btn" data-umode="practice">🎮 闖關練功</button>
+        </div>
+      </div>
+
+      <div id="unitStudyPanel" class="study-layout">
+        <div class="study-main">
+          <div class="card study-hero">
+            <div class="tag-row" id="studyTags"></div>
+            <h2 id="studyTitle"></h2>
+            <p class="study-tagline" id="studyTagline"></p>
+            <div class="study-cta-row">
+              <button class="btn btn-primary" id="startPracticeFromStudy">🎮 看懂了！馬上闖關練功 (+XP)</button>
+              <button class="btn btn-secondary" id="openLinkedLabBtn" style="display:none;">🔬 開啟本單元互動實驗室</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>📌 30 秒核心觀念與必背重點</h3>
+            <div id="studyKeyPoints" class="keypoints-list"></div>
+          </div>
+
+          <div class="card example-card">
+            <h3>💡 逐步拆解範例（一步步看最清楚）</h3>
+            <div id="studyExampleBox"></div>
+          </div>
+        </div>
+
+        <aside class="study-side">
+          <div class="card trap-card">
+            <h3>⚠️ 最容易踩的 2 大陷阱</h3>
+            <ul id="studyTraps" class="traps-list"></ul>
+          </div>
+
+          <div class="card tip-card">
+            <h3>🧠 學霸記憶口訣</h3>
+            <p id="studyMnemonic" class="mnemonic-box"></p>
+          </div>
+
+          <div class="card mastery-card">
+            <h3>⭐ 本單元熟練度</h3>
+            <div class="mastery-stars" id="unitMasteryStars">☆☆☆</div>
+            <p id="unitMasteryText" class="muted-text"></p>
+          </div>
+        </aside>
+      </div>
+
+      <div id="unitPracticePanel" class="practice-layout" style="display:none;">
+        <div class="card quiz-card">
+          <div class="quiz-top">
+            <span class="quiz-badge" id="quizUnitName"></span>
+            <span class="quiz-combo" id="quizComboBanner"></span>
+            <span class="quiz-score">本輪答對：<strong id="quizSessionCorrect">0</strong> / <span id="quizSessionTotal">0</span></span>
+          </div>
+
+          <div class="quiz-prompt" id="quizPrompt"></div>
+          <div class="quiz-options" id="quizOptions"></div>
+
+          <div class="quiz-tools">
+            <button class="btn btn-ghost" id="showHintBtn">💡 偷看第一步提示</button>
+            <button class="btn btn-primary" id="nextQuestionBtn" style="display:none;">下一題 ➔</button>
+          </div>
+
+          <div class="hint-box" id="quizHintBox" style="display:none;"></div>
+          <div class="feedback-box" id="quizFeedbackBox" style="display:none;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 視圖 3：三科 11 大互動實驗室 ==================== -->
+    <section id="view-labs" class="view">
+      <div class="section-head">
+        <h2>🔬 三科動手玩：11 大互動視覺與語音實驗室</h2>
+        <p>融合 Mathigon 視覺教具 × Duolingo 真人發音 × PhET 理化模擬實驗室，親手操作一次看懂！</p>
+      </div>
+
+      <div class="lab-selector" id="labSelector">
+        <button class="lab-tab active" data-lab="fraction">🍕 數｜分數披薩通分</button>
+        <button class="lab-tab" data-lab="numberline">🚀 數｜數線太空船</button>
+        <button class="lab-tab" data-lab="balance">⚖️ 數｜方程式天平</button>
+        <button class="lab-tab" data-lab="linear">📡 數｜直線雷達</button>
+        <button class="lab-tab" data-lab="pythagorean">📐 數｜畢氏面積驗證</button>
+        <button class="lab-tab" data-lab="parabola">🎯 數｜拋物線彈道</button>
+        <button class="lab-tab" data-lab="eng_flashcard">🔊 英｜真人發音閃卡</button>
+        <button class="lab-tab" data-lab="eng_builder">🧩 英｜時態句型工坊</button>
+        <button class="lab-tab" data-lab="sci_density">⚖️ 理｜密度浮沉實驗</button>
+        <button class="lab-tab" data-lab="sci_ph">🧪 理｜酸鹼 pH 變色</button>
+        <button class="lab-tab" data-lab="sci_ohm">⚡ 理｜歐姆電路實驗</button>
+      </div>
+
+      <div class="card lab-stage" id="labStage"></div>
+    </section>
+
+    <!-- ==================== 視圖 4：三科會考歷屆＆各校段考精華 ==================== -->
+    <section id="view-exams" class="view">
+      <div class="section-head">
+        <h2>📜 教育部歷屆會考＆各校段考精華題庫（三科・附三階互動家教）</h2>
+        <p>直接收錄 <strong>111～114 年教育部國中教育會考官方真題</strong>（心測中心題本）與各校段考素養題！不會做沒關係，點「啟動家教引導」會用<strong>當年級學過的招式</strong>深入淺出帶你徹底懂觀念！</p>
+      </div>
+
+      <div class="grade-tabs" id="examSubTabs">
+        <button class="grade-tab active" data-exsub="all">📚 全部三科 (<span id="exCountAll">68</span>題)</button>
+        <button class="grade-tab" data-exsub="math">📐 數學精華 (<span id="exCountMath">31</span>題)</button>
+        <button class="grade-tab" data-exsub="english">🔤 英文精華 (<span id="exCountEng">19</span>題)</button>
+        <button class="grade-tab" data-exsub="science">🧪 理化精華 (<span id="exCountSci">18</span>題)</button>
+      </div>
+
+      <div id="examList" class="exam-list"></div>
+    </section>
+
+    <!-- ==================== 視圖 4.5：每週三科綜合競賽區（大神榜專屬積分賽・取最高分不累加） ==================== -->
+    <section id="view-contest" class="view">
+      <div class="section-head">
+        <h2>🏁 每週三科綜合競賽區（大神榜正式計分賽）</h2>
+        <p><strong>數學 ＋ 英文 ＋ 理化 三科合併出題（共 20 題，每題 5 分，滿分 100 分）</strong>！每週可重複挑戰，<strong>只採計本週最高分（絕不累加）</strong>：例如考 90 分後再考 80 分不計分，考出 95 分才會刷新為 95 分！</p>
+      </div>
+
+      <!-- 規則說明與本週個人紀錄卡 -->
+      <div id="contestLobby">
+        <div class="card contest-rule-card" style="margin-bottom:18px;">
+          <div class="pk-header" style="margin-bottom:10px;">
+            <div>
+              <h3 style="margin:0 0 6px;">📋 本週競賽計分規則（<span id="contestWeekLabel"></span>）</h3>
+              <ul class="contest-rules-list">
+                <li><strong>唯一入榜管道</strong>：平常練功、實驗室、魔王戰只賺升級 XP；<strong>唯有在此競賽區作答才計入「每週大神榜」</strong>！</li>
+                <li><strong>三科合併 100 分</strong>：每回隨機抽出 <strong>數學 7 題 ＋ 英文 7 題 ＋ 理化 6 題 ＝ 20 題</strong>（每題 5 分）。</li>
+                <li><strong>最高分制（不累加）</strong>：本週測驗多次只取<strong>最高的一次分數</strong>。未破紀錄不計分，破紀錄立刻更新大神榜排名！</li>
+              </ul>
+            </div>
+            <div class="contest-my-best-box">
+              <span>我本週大神榜積分</span>
+              <strong id="contestMyBestScore">0 分</strong>
+              <small id="contestAttemptCount">本週尚未測驗</small>
+            </div>
+          </div>
+          <div id="contestHistoryWrap" class="contest-history-wrap"></div>
+        </div>
+
+        <div class="boss-cards-grid">
+          <div class="boss-card" style="border-top:5px solid #22c55e;">
+            <div>
+              <div class="boss-card-head">
+                <span class="boss-icon-lg">🌱</span>
+                <span class="boss-mult-pill">三科 20 題｜滿分 100 分</span>
+              </div>
+              <h3 style="margin:8px 0 4px;">國一組・三科綜合競賽</h3>
+              <p class="muted-text" style="margin:0 0 8px;">適合國一學生！數學（國小～國一 7 題）＋ 英文（國小～國一 7 題）＋ 基礎自然理化（6 題）。</p>
+            </div>
+            <button class="btn btn-primary start-contest-btn" data-tier="g7">🚀 開始國一組競賽</button>
+          </div>
+
+          <div class="boss-card" style="border-top:5px solid #f59e0b;">
+            <div>
+              <div class="boss-card-head">
+                <span class="boss-icon-lg">🟡</span>
+                <span class="boss-mult-pill">三科 20 題｜滿分 100 分</span>
+              </div>
+              <h3 style="margin:8px 0 4px;">國二組・三科綜合競賽</h3>
+              <p class="muted-text" style="margin:0 0 8px;">適合國二學生！數學（國一～國二 7 題）＋ 英文（國一～國二 7 題）＋ 國二理化（6 題）。</p>
+            </div>
+            <button class="btn btn-accent start-contest-btn" data-tier="g8">🚀 開始國二組競賽</button>
+          </div>
+
+          <div class="boss-card" style="border-top:5px solid #ef4444;">
+            <div>
+              <div class="boss-card-head">
+                <span class="boss-icon-lg">🔴</span>
+                <span class="boss-mult-pill">三科 20 題｜滿分 100 分</span>
+              </div>
+              <h3 style="margin:8px 0 4px;">國三會考・全科綜合競賽</h3>
+              <p class="muted-text" style="margin:0 0 8px;">國三總複習挑戰！數學全範圍（7 題）＋ 英文全範圍（7 題）＋ 國二～國三理化全範圍（6 題）。</p>
+            </div>
+            <button class="btn btn-secondary start-contest-btn" data-tier="g9">🚀 開始國三會考競賽</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 競賽進行畫面 -->
+      <div class="card quiz-card" id="contestArena" style="display:none;">
+        <div class="quiz-top">
+          <span class="quiz-badge" id="contestTierBadge">🏁 競賽中</span>
+          <span class="quiz-badge" id="contestSubBadge" style="background:#e0f2fe;color:#0369a1;">📐 數學</span>
+          <span class="quiz-score">第 <strong id="contestProgressNum">1</strong> / 20 題 ｜ 目前得分：<strong id="contestLiveScore">0</strong> 分</span>
+        </div>
+        <div class="xp-bar" style="margin-bottom:16px;height:10px;">
+          <div class="xp-fill" id="contestProgressBar" style="width:5%"></div>
+        </div>
+        <div class="quiz-prompt" id="contestPrompt"></div>
+        <div class="quiz-options" id="contestOptions"></div>
+        <div class="feedback-box" id="contestFeedback" style="display:none;"></div>
+        <div class="quiz-tools" style="margin-top:12px;">
+          <button class="btn btn-ghost" id="quitContestBtn" type="button">✖ 放棄本場測驗</button>
+          <button class="btn btn-primary" id="nextContestBtn" type="button" style="display:none;">下一題 ➔</button>
+        </div>
+      </div>
+
+      <!-- 競賽結算畫面 -->
+      <div class="card boss-result" id="contestResult" style="display:none;">
+        <h2 id="contestResultTitle">🏁 測驗完成！</h2>
+        <div class="contest-score-hero" id="contestFinalScoreHero">0 分</div>
+        <div id="contestRecordBanner" class="feedback-box ok" style="max-width:620px;margin:12px auto;text-align:left;"></div>
+        <p id="contestResultBreakdown" style="font-size:15px;color:#334155;"></p>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px;">
+          <button class="btn btn-primary" id="contestGoRankBtn" type="button">🏆 查看每週大神榜排名</button>
+          <button class="btn btn-accent" id="contestRetryBtn" type="button">🔄 再次挑戰刷新最高分</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 視圖 5：12 大分學期／分科專屬魔王 ==================== -->
+    <section id="view-boss" class="view">
+      <div id="bossSetup">
+        <div class="section-head">
+          <h2>⚔️ 分學期・三科專屬魔王挑戰道館（60 秒極速對決）</h2>
+          <p>挑選適合你年級與科目的魔王！**不同魔王有不同血量、單題得分與 XP 倍率**，贏了馬上衝上「每週大神榜」！</p>
+        </div>
+        <div class="boss-cards-grid" id="bossCardsGrid"></div>
+      </div>
+
+      <div class="card boss-arena" id="bossArena" style="display:none;">
+        <div class="boss-hud">
+          <div class="boss-timer">⏱️ <span id="bossTimeLeft">60</span>s</div>
+          <div class="boss-hp-wrap">
+            <div class="boss-hp-label"><span id="bossActiveTitle">👾 魔王</span> HP：<span id="bossHpText">100</span> / <span id="bossHpMax">100</span></div>
+            <div class="boss-hp-bar"><div class="boss-hp-fill" id="bossHpFill" style="width:100%"></div></div>
+          </div>
+          <div class="boss-score-box">得分：<strong id="bossScore">0</strong></div>
+        </div>
+        <div class="quiz-prompt" id="bossPrompt"></div>
+        <div class="quiz-options" id="bossOptions"></div>
+        <div class="feedback-box" id="bossFeedback" style="display:none;"></div>
+      </div>
+
+      <div class="card boss-result" id="bossResult" style="display:none;">
+        <h2 id="bossResultTitle">🎉 挑戰完成！</h2>
+        <p id="bossResultSummary"></p>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px;">
+          <button class="btn btn-primary" id="retryBossBtn">🔄 再戰這位魔王</button>
+          <button class="btn btn-ghost" id="backBossListBtn">⚔️ 改選其他魔王</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 視圖 6：我的錯題複習本 ==================== -->
+    <section id="view-mistakes" class="view">
+      <div class="section-head">
+        <h2>📕 我的專屬錯題複習本</h2>
+        <p>做錯不可怕，把錯題弄懂才是最強的進步秘訣！每消滅一題錯題可再獲得 +15 XP。</p>
+      </div>
+      <div id="mistakesList" class="mistakes-list"></div>
+    </section>
+
+    <!-- ==================== 視圖 7：每週大神榜、成就與 Gmail 後台分析 ==================== -->
+    <section id="view-profile" class="view">
+      <!-- 每週大神榜 -->
+      <div class="card" style="margin-bottom:20px;">
+        <div class="pk-header">
+          <div>
+            <h2>🏆 全站每週大神榜（三科競賽最高分排名・不累加）</h2>
+            <p class="muted-text" id="weeklyResetNote">每週一 00:00 自動更新賽季！僅採計「🏁 每週競賽區」三科合併測驗之本週最高分（滿分 100 分，不累加）。</p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <div class="pk-diff-banner" id="myRankBanner"></div>
+            <button class="btn btn-accent" id="goContestFromRankBtn" type="button">🏁 前往競賽區衝榜</button>
+          </div>
+        </div>
+        <div id="leaderboardList" class="mistakes-list"></div>
+      </div>
+
+      <!-- 後台詳細分析＆一鍵寄送 Gmail -->
+      <div class="card" style="margin-bottom:20px;border-top:4px solid #0d9488;">
+        <div class="pk-header">
+          <div>
+            <h2>📧 後台詳細學習分析中心（寄送至管理者 Gmail）</h2>
+            <p class="muted-text">彙整所有登入成員的上線時間、三科（數學／英文／理化）答對率、弱點單元診斷與本週排名，一鍵寄送到 <strong>vanns123@gmail.com</strong>！</p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn btn-primary" id="sendGmailReportBtn">📧 立即寄送分析報表到 vanns123@gmail.com</button>
+            <button class="btn btn-ghost" id="copyReportBtn">📋 複製報表文字</button>
+          </div>
+        </div>
+        <div id="emailReportStatus" class="feedback-box" style="display:none;margin-bottom:12px;"></div>
+        <pre id="adminReportPreview" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.65;white-space:pre-wrap;margin:0;max-height:300px;overflow:auto;"></pre>
+      </div>
+
+      <div class="profile-grid">
+        <div class="card">
+          <h2>🏅 目前帳號成就勳章牆</h2>
+          <div class="badges-grid" id="badgesGrid"></div>
+        </div>
+
+        <div class="card">
+          <h2>⚙️ 個人數據與存檔備份</h2>
+          <div class="stats-summary" id="profileStats"></div>
+          <div class="profile-actions">
+            <button class="btn btn-secondary" id="exportProgressBtn">💾 匯出全站紀錄 (JSON)</button>
+            <label class="btn btn-ghost file-btn">
+              📂 匯入紀錄
+              <input type="file" id="importProgressInput" accept=".json" hidden />
+            </label>
+            <button class="btn btn-danger" id="resetProgressBtn">🗑️ 重置目前帳號</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 通用登入區彈窗（登入帳號・設定暱稱・切換同學・Google 登入） ==================== -->
+  <div class="modal-backdrop" id="accountModal" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>🔐 玩家登入區（登入帳號・設定暱稱・切換成員）</h3>
+        <button class="modal-close" id="closeAccountModal">✕</button>
+      </div>
+
+      <!-- 區塊 1：修改目前登入帳號的暱稱與頭像 -->
+      <div class="edit-profile-box" style="border-left:4px solid #0d9488;">
+        <h4>✏️ 修改目前帳號的暱稱、帳號與頭像</h4>
+        <div class="avatar-picker" id="editAvatarPicker" style="margin-bottom:10px;"></div>
+        <div class="edit-row">
+          <input type="text" id="editPlayerName" class="text-input" placeholder="修改我的暱稱" />
+          <input type="text" id="editPlayerEmail" class="text-input" placeholder="帳號 / Gmail 信箱" />
+          <button class="btn btn-secondary" id="saveCurrentProfileBtn" type="button">💾 儲存修改</button>
+        </div>
+      </div>
+
+      <!-- 區塊 2：登入新帳號 / 新同學加入 -->
+      <div class="edit-profile-box" style="border-left:4px solid #f59e0b;">
+        <h4>➕ 登入新帳號／新同學加入（自己設暱稱馬上參戰！）</h4>
+        <div class="avatar-picker" id="newAvatarPicker" style="margin-bottom:10px;"></div>
+        <div class="edit-row">
+          <input type="text" id="newPlayerEmail" class="text-input" placeholder="帳號 / Gmail（例：abc@gmail.com）" />
+          <input type="text" id="newPlayerName" class="text-input" placeholder="設定自己的暱稱（例：小明、阿傑）" />
+          <button class="btn btn-primary" id="addNewPlayerBtn" type="button">🚀 登入參戰</button>
+        </div>
+      </div>
+
+      <!-- 區塊 3：已登入成員名單 -->
+      <p class="muted-text" style="margin:6px 0 10px;">👥 目前已登入過此站的成員名單（點擊即可切換帳號）：</p>
+      <div class="profile-switcher-list" id="profileSwitcherList"></div>
+
+      <!-- 區塊 4：Google OAuth 一鍵登入 -->
+      <div class="google-signin-box">
+        <h4>🌐 Google 帳號一鍵 OAuth 登入（線上網址專用）</h4>
+        <div id="googleBtnContainer" style="margin:8px 0;"></div>
+        <div id="googleStatusText" class="muted-text"></div>
+        <details class="google-config-details">
+          <summary>⚙️ 設定 Google OAuth Client ID（管理者選配）</summary>
+          <p class="muted-text" style="margin:8px 0;">部署至 GitHub Pages 後，填入 Google Cloud OAuth Client ID 即可啟用官方一鍵 Google 登入按鈕。</p>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="googleClientIdInput" class="text-input" placeholder="xxxx.apps.googleusercontent.com" />
+            <button class="btn btn-secondary" id="saveGoogleClientIdBtn" type="button">儲存</button>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="data/curriculum.js"></script>
+  <script src="data/englishCurriculum.js"></script>
+  <script src="data/scienceCurriculum.js"></script>
+  <script src="data/syllabusExpansion.js"></script>
+  <script src="data/examBank.js"></script>
+  <script src="data/capRealExams.js"></script>
+  <script src="js/questionEngine.js"></script>
+  <script src="js/multiQuestionEngine.js"></script>
+  <script src="js/expansionQuestionEngine.js"></script>
+  <script src="js/labs.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
