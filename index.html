@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>星際學霸冒險 EduQuest TW｜數學・英文・理化 國小～國三會考互動基地</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚀</text></svg>" />
-  <link rel="stylesheet" href="styles.css?v=20261215l" />
+  <link rel="stylesheet" href="styles.css?v=20261215m" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -26,6 +26,7 @@
       <button class="nav-btn active" data-view="map">🗺️ 三科地圖</button>
       <button class="nav-btn" data-view="labs">🔬 互動實驗室</button>
       <button class="nav-btn" data-view="exams">📜 會考＆名校</button>
+      <button class="nav-btn" data-view="mock">📝 段考模擬考</button>
       <button class="nav-btn" data-view="contest">🏁 每週競賽</button>
       <button class="nav-btn" data-view="boss">⚔️ 魔王挑戰</button>
       <button class="nav-btn" data-view="mistakes">📕 錯題本 <span class="pill-count" id="mistakeCountBadge">0</span></button>
@@ -283,6 +284,85 @@
       </div>
 
       <div id="examList" class="exam-list"></div>
+    </section>
+
+    <!-- ==================== 視圖 4.2：國中三年第 1・2・3 次段考範圍模擬考 ==================== -->
+    <section id="view-mock" class="view">
+      <div class="section-head">
+        <h2>📝 國中三年段考全真模擬考（依 108 課綱第 1・2・3 次段考標準範圍）</h2>
+        <p>參照康軒／翰林／南一主流進度，精準劃分 <strong>國一上～國三下共 18 次段考標準範圍</strong>！考前選好你的年級、段考次別與科目，系統立即自動組卷 <strong>15 題全真模擬考（結合名校真題＋動態變形題）</strong>，考完馬上批改、診斷弱點章節並附上逐題詳解！</p>
+      </div>
+
+      <!-- 大廳：選擇年級學期、段考次別、科目 -->
+      <div id="mockLobby">
+        <div class="card" style="margin-bottom:18px;">
+          <h3 style="margin:0 0 10px;">① 選擇年級與學期</h3>
+          <div class="grade-tabs" id="mockSemTabs" style="margin-bottom:16px;">
+            <button class="grade-tab active" data-msem="g7_1">🟢 國一上</button>
+            <button class="grade-tab" data-msem="g7_2">🟢 國一下</button>
+            <button class="grade-tab" data-msem="g8_1">🟡 國二上</button>
+            <button class="grade-tab" data-msem="g8_2">🟡 國二下</button>
+            <button class="grade-tab" data-msem="g9_1">🔴 國三上</button>
+            <button class="grade-tab" data-msem="g9_2">🏆 國三下（會考）</button>
+          </div>
+
+          <h3 style="margin:0 0 10px;">② 選擇段考次別</h3>
+          <div class="grade-tabs" id="mockExamNumTabs" style="margin-bottom:16px;">
+            <button class="grade-tab active" data-mnum="1">1️⃣ 第一次段考</button>
+            <button class="grade-tab" data-mnum="2">2️⃣ 第二次段考</button>
+            <button class="grade-tab" data-mnum="3">3️⃣ 第三次段考（期末／總複習）</button>
+          </div>
+
+          <h3 style="margin:0 0 10px;">③ 選擇模擬考科目</h3>
+          <div class="grade-tabs" id="mockSubTabs">
+            <button class="grade-tab active" data-msub="math">📐 數學模擬考</button>
+            <button class="grade-tab" data-msub="english">🔤 英文模擬考</button>
+            <button class="grade-tab" data-msub="science">🧪 理化模擬考</button>
+            <button class="grade-tab" data-msub="all">🌟 三科全真綜合模擬</button>
+          </div>
+        </div>
+
+        <!-- 對應範圍預覽與開考按鈕 -->
+        <div class="card mock-scope-card" id="mockScopeCard"></div>
+      </div>
+
+      <!-- 模擬考作答區 -->
+      <div id="mockArena" style="display:none;">
+        <div class="card quiz-card">
+          <div class="boss-arena-top">
+            <div class="quiz-badge" id="mockHeaderBadge">📝 段考模擬考</div>
+            <div class="boss-score-box">進度：<strong id="mockProgressText">1 / 15</strong></div>
+            <div class="boss-timer">⏱️ <span id="mockElapsedText">00:00</span></div>
+            <button class="btn btn-ghost btn-sm" id="quitMockBtn" type="button">✕ 結束返回</button>
+          </div>
+          <div class="mini-bar" style="margin-bottom:16px;height:10px;">
+            <div class="mini-bar-fill" id="mockProgressBar" style="width:6%;background:#0284c7;"></div>
+          </div>
+          <div class="quiz-prompt" id="mockPrompt"></div>
+          <div class="quiz-options" id="mockOptions"></div>
+          <div id="mockFeedback" class="feedback-box" style="display:none;"></div>
+          <div class="quiz-tools" style="margin-top:12px;">
+            <button class="btn btn-primary" id="nextMockBtn" style="display:none;" type="button">下一題 ➔</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 模擬考成績單與弱點診斷 -->
+      <div id="mockResult" class="card" style="display:none;">
+        <div style="text-align:center;margin-bottom:18px;">
+          <div class="quiz-badge" id="mockResultTitle" style="margin-bottom:8px;"></div>
+          <div class="contest-score-hero" id="mockFinalScoreHero">0 分</div>
+          <div id="mockGradeTierBadge" style="font-size:18px;font-weight:900;margin-bottom:8px;"></div>
+          <p class="muted-text" id="mockResultSummary"></p>
+          <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px;">
+            <button class="btn btn-primary" id="retryMockBtn" type="button">🔄 再考一次（全新題目）</button>
+            <button class="btn btn-ghost" id="backMockLobbyBtn" type="button">← 切換其他段考範圍</button>
+          </div>
+        </div>
+        <div id="mockWeaknessBox" style="margin-bottom:18px;"></div>
+        <h3 style="margin:0 0 10px;">📋 逐題作答解析（答錯題已自動收入錯題本）</h3>
+        <div id="mockReviewList" class="mistakes-list"></div>
+      </div>
     </section>
 
     <!-- ==================== 視圖 4.5：每週三科綜合競賽區（大神榜專屬積分賽・取最高分不累加） ==================== -->
@@ -553,18 +633,19 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="data/curriculum.js?v=20261215l"></script>
-  <script src="data/englishCurriculum.js?v=20261215l"></script>
-  <script src="data/scienceCurriculum.js?v=20261215l"></script>
-  <script src="data/syllabusExpansion.js?v=20261215l"></script>
-  <script src="data/examBank.js?v=20261215l"></script>
-  <script src="data/capRealExams.js?v=20261215l"></script>
-  <script src="data/famousSchoolExams.js?v=20261215l"></script>
-  <script src="data/visualDiagrams.js?v=20261215l"></script>
-  <script src="js/questionEngine.js?v=20261215l"></script>
-  <script src="js/multiQuestionEngine.js?v=20261215l"></script>
-  <script src="js/expansionQuestionEngine.js?v=20261215l"></script>
-  <script src="js/labs.js?v=20261215l"></script>
-  <script src="js/app.js?v=20261215l"></script>
+  <script src="data/curriculum.js?v=20261215m"></script>
+  <script src="data/englishCurriculum.js?v=20261215m"></script>
+  <script src="data/scienceCurriculum.js?v=20261215m"></script>
+  <script src="data/syllabusExpansion.js?v=20261215m"></script>
+  <script src="data/examBank.js?v=20261215m"></script>
+  <script src="data/capRealExams.js?v=20261215m"></script>
+  <script src="data/famousSchoolExams.js?v=20261215m"></script>
+  <script src="data/visualDiagrams.js?v=20261215m"></script>
+  <script src="data/midtermCatalog.js?v=20261215m"></script>
+  <script src="js/questionEngine.js?v=20261215m"></script>
+  <script src="js/multiQuestionEngine.js?v=20261215m"></script>
+  <script src="js/expansionQuestionEngine.js?v=20261215m"></script>
+  <script src="js/labs.js?v=20261215m"></script>
+  <script src="js/app.js?v=20261215m"></script>
 </body>
 </html>

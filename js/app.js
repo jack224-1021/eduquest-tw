@@ -562,6 +562,7 @@
     });
     if (viewName === "map") renderMap();
     if (viewName === "exams") renderExams();
+    if (viewName === "mock") renderMockLobby();
     if (viewName === "contest") renderContestLobby();
     if (viewName === "boss") renderBossCatalog();
     if (viewName === "mistakes") renderMistakes();
@@ -1430,6 +1431,346 @@
     notifyAdminActivity("完成魔王挑戰", `魔王：${bossState.boss.name}｜答對 ${bossState.correct} 題｜得分 ${finalScore} 分`, true);
   }
 
+  // ==================== 視圖 4.2：國中三年第 1・2・3 次段考範圍模擬考 ====================
+  let mockSem = "g7_1";
+  let mockNum = 1;
+  let mockSub = "math";
+  let mockState = null;
+  let mockTimerId = null;
+
+  function getMockConfig(semKey, examNum, subKey) {
+    const semObj = (window.MIDTERM_CATALOG || {})[semKey];
+    if (!semObj) return null;
+    const examObj = semObj.exams[examNum];
+    if (!examObj) return null;
+
+    if (subKey === "all") {
+      const subs = ["math", "english", "science"].filter((s) => examObj[s]);
+      const unitIds = [];
+      const scopes = [];
+      const subLabels = { math: "📐 數學", english: "🔤 英文", science: "🧪 理化" };
+      subs.forEach((s) => {
+        unitIds.push(...examObj[s].unitIds);
+        scopes.push(`${subLabels[s]}：${examObj[s].scopeText}`);
+      });
+      return {
+        semKey,
+        semLabel: semObj.label,
+        examNum,
+        examName: examObj.name,
+        period: examObj.period,
+        subKey,
+        subLabel: subs.length === 3 ? "🌟 數學＋英文＋理化 三科全真模擬" : "🌟 數學＋英文 綜合模擬（國一尚無理化）",
+        unitIds,
+        scopes
+      };
+    }
+
+    const cfg = examObj[subKey];
+    const subNames = { math: "📐 數學", english: "🔤 英文", science: "🧪 理化" };
+    if (!cfg) {
+      return {
+        semKey,
+        semLabel: semObj.label,
+        examNum,
+        examName: examObj.name,
+        period: examObj.period,
+        subKey,
+        subLabel: subNames[subKey],
+        unavailable: true,
+        unitIds: [],
+        scopes: []
+      };
+    }
+    return {
+      semKey,
+      semLabel: semObj.label,
+      examNum,
+      examName: examObj.name,
+      period: examObj.period,
+      subKey,
+      subLabel: subNames[subKey],
+      unitIds: cfg.unitIds,
+      scopes: [`${subNames[subKey]}：${cfg.scopeText}`]
+    };
+  }
+
+  function renderMockLobby() {
+    clearInterval(mockTimerId);
+    document.getElementById("mockLobby").style.display = "block";
+    document.getElementById("mockArena").style.display = "none";
+    document.getElementById("mockResult").style.display = "none";
+
+    const cfg = getMockConfig(mockSem, mockNum, mockSub);
+    const box = document.getElementById("mockScopeCard");
+    if (!cfg || !box) return;
+
+    if (cfg.unavailable) {
+      box.innerHTML = `
+        <h3 style="margin:0 0 8px;">ℹ️ ${cfg.semLabel}・${cfg.examName} 無獨立「${cfg.subLabel}」科目</h3>
+        <p class="muted-text" style="margin:0;">依台灣 108 課綱，理化從 <strong>國二上（八上）</strong> 才正式授課！請切換「📐 數學」、「🔤 英文」或「🌟 三科全真綜合模擬」，或切換至國二／國三年級。</p>
+      `;
+      return;
+    }
+
+    const units = allUnits();
+    const pillsHtml = cfg.unitIds
+      .map((uid) => {
+        const u = units.find((x) => x.id === uid);
+        return u
+          ? `<button type="button" class="chapter-jump-pill mock-study-jump" data-uid="${u.id}"><strong>${u.chapterLabel}</strong> ${u.title}</button>`
+          : "";
+      })
+      .join("");
+
+    // 計算範圍內可對應的名校真題數
+    const matchingRealCnt = (window.EXAM_BANK || []).filter((ex) => {
+      if (ex.semesterKey !== cfg.semKey) return false;
+      if (cfg.subKey !== "all" && (ex.subject || "math") !== cfg.subKey) return false;
+      return true;
+    }).length;
+
+    box.innerHTML = `
+      <div class="pk-header" style="margin-bottom:12px;">
+        <div>
+          <span class="grade-pill grade-${cfg.semKey.slice(0, 2)}">${cfg.semLabel}</span>
+          <span class="semester-range-badge" style="background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;">${cfg.examName}（${cfg.period}）</span>
+          <h3 style="margin:8px 0 4px;font-size:20px;">${cfg.semLabel} ${cfg.examName} ── ${cfg.subLabel}</h3>
+        </div>
+        <button type="button" class="btn btn-primary" id="startMockExamBtn" style="padding:12px 22px;font-size:15px;">🚀 開始 15 題段考模擬考</button>
+      </div>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin-bottom:12px;">
+        <div style="font-weight:900;color:#0f172a;margin-bottom:6px;">📌 本次段考官方標準範圍：</div>
+        <ul style="margin:0;padding-left:18px;font-size:13.5px;color:#334155;line-height:1.7;">
+          ${cfg.scopes.map((s) => `<li>${formatMathHTML(s)}</li>`).join("")}
+        </ul>
+      </div>
+      <div style="margin-bottom:10px;">
+        <div style="font-size:12.5px;font-weight:800;color:#475569;margin-bottom:6px;">📚 涵蓋課本章節（考前可先點章節複習圖解重點）：</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">${pillsHtml}</div>
+      </div>
+      <div class="muted-text" style="font-size:12.5px;">✨ 出題模式：15 題全真隨機組卷（滿分 100 分，結合動態變形題${matchingRealCnt ? ` ＋ 本學期 ${matchingRealCnt} 題會考＆明星國中真題庫` : ""}），每次開考題目皆不同！</div>
+    `;
+
+    box.querySelector("#startMockExamBtn").addEventListener("click", () => startMockExam(cfg));
+    box.querySelectorAll(".mock-study-jump").forEach((btn) => {
+      btn.addEventListener("click", () => openUnit(btn.dataset.uid, "study"));
+    });
+  }
+
+  function startMockExam(cfg) {
+    const units = allUnits();
+    const totalQ = 15;
+    const questions = [];
+    const seenPrompts = new Set();
+
+    // 1. 若為第一次段考或該學期有對應名校真題，最多穿插 4 題同範圍真題增加臨場感
+    const realPool = (window.EXAM_BANK || []).filter((ex) => {
+      if (ex.semesterKey !== cfg.semKey) return false;
+      if (cfg.subKey !== "all" && (ex.subject || "math") !== cfg.subKey) return false;
+      return true;
+    });
+    const shuffledReal = [...realPool].sort(() => Math.random() - 0.5).slice(0, Math.min(4, realPool.length));
+    shuffledReal.forEach((ex) => {
+      if (seenPrompts.has(ex.prompt)) return;
+      seenPrompts.add(ex.prompt);
+      questions.push({
+        unitId: cfg.unitIds[0],
+        unitTitle: `${ex.source}｜${ex.topic}`,
+        subject: ex.subject || "math",
+        prompt: ex.prompt,
+        options: ex.options,
+        answerIndex: ex.answerIndex,
+        explanation: (ex.tutorStages || []).map((s) => `${s.title}：${s.content}`).join("\n")
+      });
+    });
+
+    // 2. 其餘題目均勻從本次段考範圍的 unitIds 動態出題
+    let guard = 0;
+    while (questions.length < totalQ && guard < 120) {
+      guard++;
+      const uid = cfg.unitIds[questions.length % cfg.unitIds.length];
+      const u = units.find((x) => x.id === uid);
+      try {
+        const q = window.QuestionEngine.generate(uid);
+        if (!q || !q.prompt) continue;
+        if (seenPrompts.has(q.prompt) && guard < 60) continue;
+        seenPrompts.add(q.prompt);
+        questions.push({
+          unitId: uid,
+          unitTitle: u ? `${u.chapterLabel}｜${u.title}` : uid,
+          subject: u ? u.subject : "math",
+          prompt: q.prompt,
+          options: q.options,
+          answerIndex: q.answerIndex,
+          explanation: q.explanation || q.hint || ""
+        });
+      } catch (_) {}
+    }
+
+    // 打亂題目順序
+    questions.sort(() => Math.random() - 0.5);
+
+    mockState = {
+      cfg,
+      questions,
+      idx: 0,
+      correct: 0,
+      seconds: 0,
+      records: []
+    };
+
+    document.getElementById("mockLobby").style.display = "none";
+    document.getElementById("mockResult").style.display = "none";
+    document.getElementById("mockArena").style.display = "block";
+    document.getElementById("mockHeaderBadge").textContent = `📝 ${cfg.semLabel} ${cfg.examName}｜${cfg.subLabel}`;
+
+    clearInterval(mockTimerId);
+    mockTimerId = setInterval(() => {
+      if (!mockState) return;
+      mockState.seconds += 1;
+      const mm = String(Math.floor(mockState.seconds / 60)).padStart(2, "0");
+      const ss = String(mockState.seconds % 60).padStart(2, "0");
+      document.getElementById("mockElapsedText").textContent = `${mm}:${ss}`;
+    }, 1000);
+
+    recordAction(`開始段考模擬考：${cfg.semLabel} ${cfg.examName} (${cfg.subLabel})`);
+    renderMockQuestion();
+  }
+
+  function renderMockQuestion() {
+    if (!mockState) return;
+    const total = mockState.questions.length;
+    const q = mockState.questions[mockState.idx];
+    document.getElementById("mockProgressText").textContent = `${mockState.idx + 1} / ${total}`;
+    document.getElementById("mockProgressBar").style.width = `${Math.round(((mockState.idx + 1) / total) * 100)}%`;
+    document.getElementById("mockPrompt").innerHTML = `${formatMathHTML(`【${q.unitTitle}】`)}<br/>${formatMathHTML(q.prompt).replace(/\n/g, "<br/>")}`;
+    document.getElementById("mockFeedback").style.display = "none";
+    document.getElementById("nextMockBtn").style.display = "none";
+
+    const labels = ["A", "B", "C", "D"];
+    const optsEl = document.getElementById("mockOptions");
+    optsEl.innerHTML = q.options
+      .map((o, i) => `<button class="option-btn" data-idx="${i}"><strong>${labels[i]}.</strong> ${formatMathHTML(o)}</button>`)
+      .join("");
+    optsEl.querySelectorAll(".option-btn").forEach((btn) => {
+      btn.addEventListener("click", () => answerMockQuestion(+btn.dataset.idx));
+    });
+  }
+
+  function answerMockQuestion(selectedIdx) {
+    if (!mockState) return;
+    const q = mockState.questions[mockState.idx];
+    const btns = document.querySelectorAll("#mockOptions .option-btn");
+    btns.forEach((b) => (b.disabled = true));
+
+    const isOk = selectedIdx === q.answerIndex;
+    const p = activeProfile();
+    p.totalAttempted += 1;
+    if (p.subjectStats[q.subject]) p.subjectStats[q.subject].attempted += 1;
+
+    const fb = document.getElementById("mockFeedback");
+    fb.style.display = "block";
+    if (isOk) {
+      btns[selectedIdx].classList.add("correct");
+      mockState.correct += 1;
+      p.totalCorrect += 1;
+      if (p.subjectStats[q.subject]) p.subjectStats[q.subject].correct += 1;
+      fb.className = "feedback-box ok";
+      fb.innerHTML = `✅ 答對了！<br/>${formatMathHTML(q.explanation).replace(/\n/g, "<br/>")}`;
+    } else {
+      btns[selectedIdx].classList.add("wrong");
+      btns[q.answerIndex].classList.add("correct");
+      p.mistakes.unshift({
+        id: Date.now() + mockState.idx,
+        unitTitle: `段考模擬｜${q.unitTitle}`,
+        prompt: q.prompt,
+        correctAnswer: q.options[q.answerIndex],
+        explanation: q.explanation
+      });
+      fb.className = "feedback-box err";
+      fb.innerHTML = `❌ 答錯了！正確答案是 <strong>${formatMathHTML(q.options[q.answerIndex])}</strong>（已收入錯題本）<br/>${formatMathHTML(q.explanation).replace(/\n/g, "<br/>")}`;
+    }
+    saveStore();
+
+    mockState.records.push({
+      q,
+      selectedIdx,
+      isOk
+    });
+
+    const nextBtn = document.getElementById("nextMockBtn");
+    nextBtn.style.display = "inline-flex";
+    nextBtn.textContent = mockState.idx + 1 >= mockState.questions.length ? "📊 交卷看成績與弱點診斷 ➔" : "下一題 ➔";
+  }
+
+  function finishMockExam() {
+    clearInterval(mockTimerId);
+    if (!mockState) return;
+    const { cfg, questions, correct, seconds, records } = mockState;
+    const score = Math.round((correct / questions.length) * 100);
+    const xpGain = Math.max(20, Math.round(score / 2));
+    awardXP(xpGain);
+
+    let tier = "C（待加強，快先看重點圖解！）";
+    if (score >= 93) tier = "🏆 A++（精熟滿級分水準！）";
+    else if (score >= 85) tier = "🌟 A+（表現超亮眼！）";
+    else if (score >= 75) tier = "✨ A（穩健精熟！）";
+    else if (score >= 65) tier = "👍 B++（基礎穩固，再補幾個陷阱就上 A！）";
+    else if (score >= 50) tier = "📘 B（再複習一次錯題會進步很快！）";
+
+    document.getElementById("mockArena").style.display = "none";
+    document.getElementById("mockResult").style.display = "block";
+    document.getElementById("mockResultTitle").textContent = `${cfg.semLabel} ${cfg.examName}｜${cfg.subLabel}`;
+    document.getElementById("mockFinalScoreHero").textContent = `${score} 分 / 100 分`;
+    document.getElementById("mockGradeTierBadge").textContent = tier;
+    document.getElementById("mockResultSummary").textContent =
+      `共答對 ${correct} / ${questions.length} 題｜耗時 ${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒｜獲得個人升級經驗 +${xpGain} XP`;
+
+    // 各章節弱點診斷
+    const byUnit = new Map();
+    records.forEach((r) => {
+      const k = r.q.unitId;
+      if (!byUnit.has(k)) byUnit.set(k, { unitId: k, title: r.q.unitTitle, ok: 0, total: 0 });
+      const item = byUnit.get(k);
+      item.total += 1;
+      if (r.isOk) item.ok += 1;
+    });
+    const weakHtml = Array.from(byUnit.values())
+      .map((u) => {
+        const pct = Math.round((u.ok / u.total) * 100);
+        const color = pct >= 80 ? "#16a34a" : pct >= 50 ? "#d97706" : "#dc2626";
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;background:#f8fafc;border-radius:10px;border-left:4px solid ${color};margin-bottom:6px;flex-wrap:wrap;">
+            <div><strong>${u.title}</strong> <span style="color:${color};font-weight:800;">（${u.ok}/${u.total} 題，${pct}%）</span></div>
+            <button type="button" class="btn btn-ghost btn-sm mock-remedy-btn" data-uid="${u.unitId}">📖 去複習這章圖解重點</button>
+          </div>
+        `;
+      })
+      .join("");
+    document.getElementById("mockWeaknessBox").innerHTML = `<h3 style="margin:0 0 8px;">📊 本次段考各章節弱點診斷</h3>${weakHtml}`;
+    document.querySelectorAll(".mock-remedy-btn").forEach((b) => {
+      b.addEventListener("click", () => openUnit(b.dataset.uid, "study"));
+    });
+
+    // 逐題詳解
+    document.getElementById("mockReviewList").innerHTML = records
+      .map(
+        (r, i) => `
+        <div class="mistake-item" style="border-left:4px solid ${r.isOk ? "#22c55e" : "#ef4444"};">
+          <div style="font-weight:800;margin-bottom:4px;">第 ${i + 1} 題 ${r.isOk ? "✅ 答對" : "❌ 答錯"} ｜ ${formatMathHTML(r.q.unitTitle)}</div>
+          <div style="margin-bottom:6px;">${formatMathHTML(r.q.prompt).replace(/\n/g, "<br/>")}</div>
+          <div style="font-size:13px;color:#15803d;font-weight:800;">正確答案：${formatMathHTML(r.q.options[r.q.answerIndex])}${!r.isOk ? `（你選了：${formatMathHTML(r.q.options[r.selectedIdx])}）` : ""}</div>
+          <div style="font-size:12.5px;color:#475569;margin-top:4px;line-height:1.55;">${formatMathHTML(r.q.explanation).replace(/\n/g, "<br/>")}</div>
+        </div>
+      `
+      )
+      .join("");
+
+    recordAction(`完成段考模擬考：${cfg.semLabel} ${cfg.examName} (${cfg.subLabel}) ${score} 分`);
+    notifyAdminActivity("完成段考模擬考", `${cfg.semLabel} ${cfg.examName}｜${cfg.subLabel}｜得分 ${score}/100 分（答對 ${correct}/${questions.length} 題）`, true);
+  }
+
   // ==================== 視圖 4.5：每週三科綜合競賽區（取最高分不累加） ====================
   let contestState = null;
 
@@ -2153,6 +2494,51 @@
   });
   document.getElementById("contestGoRankBtn").addEventListener("click", () => switchView("profile"));
   document.getElementById("contestRetryBtn").addEventListener("click", () => renderContestLobby());
+
+  // 段考模擬考事件綁定
+  document.querySelectorAll("#mockSemTabs .grade-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      mockSem = tab.dataset.msem;
+      document.querySelectorAll("#mockSemTabs .grade-tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      renderMockLobby();
+    });
+  });
+  document.querySelectorAll("#mockExamNumTabs .grade-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      mockNum = +tab.dataset.mnum;
+      document.querySelectorAll("#mockExamNumTabs .grade-tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      renderMockLobby();
+    });
+  });
+  document.querySelectorAll("#mockSubTabs .grade-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      mockSub = tab.dataset.msub;
+      document.querySelectorAll("#mockSubTabs .grade-tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      renderMockLobby();
+    });
+  });
+  document.getElementById("nextMockBtn").addEventListener("click", () => {
+    if (!mockState) return;
+    if (mockState.idx + 1 >= mockState.questions.length) finishMockExam();
+    else {
+      mockState.idx += 1;
+      renderMockQuestion();
+    }
+  });
+  document.getElementById("quitMockBtn").addEventListener("click", () => {
+    if (confirm("確定要結束本次段考模擬考並返回選擇範圍嗎？")) {
+      mockState = null;
+      renderMockLobby();
+    }
+  });
+  document.getElementById("retryMockBtn").addEventListener("click", () => {
+    const cfg = getMockConfig(mockSem, mockNum, mockSub);
+    if (cfg && !cfg.unavailable) startMockExam(cfg);
+  });
+  document.getElementById("backMockLobbyBtn").addEventListener("click", renderMockLobby);
 
   document.querySelectorAll(".mode-btn").forEach((b) => {
     b.addEventListener("click", () => setUnitMode(b.dataset.umode));
